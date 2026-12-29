@@ -3,105 +3,154 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Movie Detail & Professional Reviews - CineHub</title>
+    <title>Movie Details & Reviews - CineHub</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class' }</script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app_common.js') }}"></script>
-    
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #080808; color: #f8fafc; }
-        .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
         .spoiler-blur { filter: blur(6px); user-select: none; transition: filter 0.3s ease; }
         .spoiler-revealed { filter: none; user-select: auto; }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body data-active-nav="movies" class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
 
-    <!-- Navbar -->
-    <header class="bg-slate-950/80 backdrop-blur-md border-b border-slate-900 sticky top-0 z-50 px-6 py-4">
-        <div class="flex items-center justify-between max-w-[1200px] mx-auto">
-            <a href="/" class="text-2xl font-black text-[#b8000b] flex items-center gap-2">
-                <i class="fa-solid fa-film"></i><span>CineHub</span>
-            </a>
-            <div class="flex items-center gap-4">
-                <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-2">
-                    <i class="fa-solid fa-arrow-left"></i> Back to Home
+    <!-- Ambient Glow -->
+    <div class="fixed inset-0 pointer-events-none z-0" aria-hidden="true">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[380px] bg-rose-600/10 blur-[140px] rounded-full"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-[#030712]/85 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-40 px-4 sm:px-6 py-3.5">
+        <div class="flex items-center justify-between max-w-7xl mx-auto gap-4">
+            <div class="flex items-center gap-6">
+                <a href="/" class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1" aria-label="CineHub Home">
+                    <span class="text-rose-600">CINE</span>HUB
                 </a>
-                <div id="auth-nav-slot"></div>
+                <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400" aria-label="Primary navigation">
+                    <a href="/" class="text-white">Movies</a>
+                    <a href="/cinema-explorer" class="text-rose-400 hover:text-rose-300 transition">Cinemas</a>
+                    <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                    <a href="/booking-history" class="hover:text-white transition">My Bookings</a>
+                </nav>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <div id="auth-nav-slot" class="hidden md:block"></div>
+                <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
+                        class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
+                </button>
             </div>
         </div>
     </header>
 
-    <main class="max-w-[1000px] w-full mx-auto px-6 py-10 space-y-12 flex-1">
-        
-        <!-- Movie Banner -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center glass-card p-6 rounded-3xl">
-            <img id="m-poster" src="" class="w-full aspect-[2/3] object-cover rounded-2xl shadow-xl">
+    <main class="relative z-10 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10 flex-1">
+
+        <!-- Movie Banner Skeleton -->
+        <div id="movie-skeleton" class="cine-card p-6 sm:p-8 rounded-3xl grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+            <div class="w-48 sm:w-56 md:w-full mx-auto aspect-[2/3] rounded-2xl cine-skeleton border border-slate-800"></div>
             <div class="md:col-span-2 space-y-4">
-                <span id="m-genre" class="px-3 py-1 rounded-full bg-rose-950 border border-rose-800 text-rose-400 text-[10px] font-black uppercase">Genre</span>
-                <h1 id="m-title" class="text-3xl md:text-5xl font-black text-white">Loading Movie...</h1>
-                <p id="m-desc" class="text-xs text-slate-300 leading-relaxed">Loading synopsis...</p>
-                <div class="flex items-center gap-4 pt-2">
-                    <a id="book-ticket-link" href="#" class="bg-[#b8000b] hover:bg-[#a0000a] text-white font-extrabold px-8 py-3.5 rounded-xl text-xs transition shadow-lg inline-flex items-center gap-2 cursor-pointer">
-                        <i class="fa-solid fa-ticket"></i> Book Tickets
-                    </a>
+                <div class="flex gap-2">
+                    <div class="h-6 w-28 rounded-full cine-skeleton"></div>
+                    <div class="h-6 w-20 rounded-full cine-skeleton"></div>
+                </div>
+                <div class="h-10 w-3/4 rounded-xl cine-skeleton"></div>
+                <div class="space-y-2">
+                    <div class="h-3.5 w-full rounded cine-skeleton"></div>
+                    <div class="h-3.5 w-5/6 rounded cine-skeleton"></div>
+                    <div class="h-3.5 w-2/3 rounded cine-skeleton"></div>
+                </div>
+                <div class="flex flex-wrap gap-3 pt-3">
+                    <div class="h-12 w-36 rounded-xl cine-skeleton"></div>
+                    <div class="h-12 w-40 rounded-xl cine-skeleton"></div>
                 </div>
             </div>
         </div>
 
-        <!-- PROFESSIONAL REVIEWS & RATING SUMMARY SECTION -->
-        <section class="glass-card p-8 rounded-3xl space-y-8">
-            
-            <div class="flex items-center justify-between border-b border-slate-800 pb-6">
-                <div>
-                    <h2 class="text-2xl font-black text-white">Reviews & Ratings</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Verified audience feedback and ratings</p>
+        <!-- Live Movie Banner -->
+        <section id="movie-banner" class="hidden cine-card p-6 sm:p-8 rounded-3xl grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-center relative overflow-hidden">
+            <img id="m-poster" src="" alt="Movie poster"
+                 class="w-48 sm:w-56 md:w-full mx-auto aspect-[2/3] object-cover rounded-2xl shadow-2xl border border-slate-700/70"
+                 onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=600';">
+            <div class="md:col-span-2 space-y-4 text-center md:text-left">
+                <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                    <span id="m-genre" class="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px] font-black uppercase tracking-wider">Genre</span>
+                    <span id="m-rating" class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black">★ --</span>
+                    <span id="m-duration" class="px-3 py-1 rounded-full bg-slate-800/90 text-slate-300 text-[10px] font-bold"><i class="fa-regular fa-clock mr-1" aria-hidden="true"></i>--</span>
                 </div>
-                <button onclick="openReviewModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-6 py-3 rounded-2xl text-xs transition shadow-lg cursor-pointer">
-                    <i class="fa-solid fa-pen mr-1.5"></i> Write a Review
+                <h1 id="m-title" class="text-3xl md:text-5xl font-black text-white leading-tight">Movie Title</h1>
+                <p id="m-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+                <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+                    <a id="book-ticket-link" href="#"
+                       class="bg-rose-600 hover:bg-rose-500 text-white font-black px-7 py-3.5 rounded-xl text-xs transition shadow-xl shadow-rose-950/50 inline-flex items-center gap-2">
+                        <i class="fa-solid fa-ticket" aria-hidden="true"></i><span>Book Tickets</span>
+                    </a>
+                    <button type="button" id="watch-trailer-btn" onclick="openMovieTrailer()"
+                            class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-white font-bold px-6 py-3.5 rounded-xl text-xs transition inline-flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-play text-rose-400" aria-hidden="true"></i><span>Watch Trailer</span>
+                    </button>
+                </div>
+                <p id="trailer-unavailable-note" class="hidden text-[11px] text-slate-400 italic">No trailer is linked for this movie yet.</p>
+            </div>
+        </section>
+
+        <!-- Error State -->
+        <div id="movie-error" class="hidden cine-card rounded-3xl p-10 text-center space-y-3">
+            <i class="fa-solid fa-circle-exclamation text-3xl text-rose-400" aria-hidden="true"></i>
+            <h2 class="text-lg font-black text-white">Unable to Load Movie</h2>
+            <p id="movie-error-text" class="text-xs text-slate-400"></p>
+            <a href="/" class="inline-block bg-rose-600 hover:bg-rose-500 text-white font-bold px-5 py-2.5 rounded-xl text-xs">Back to Movies</a>
+        </div>
+
+        <!-- Reviews & Ratings -->
+        <section class="cine-card p-6 sm:p-8 rounded-3xl space-y-6 sm:space-y-8" aria-label="Audience reviews and ratings">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-black text-white">Reviews &amp; Ratings</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Verified audience feedback and spoiler-safe reviews</p>
+                </div>
+                <button type="button" onclick="openReviewModal()"
+                        class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-5 py-3 rounded-2xl text-xs transition shadow-lg cursor-pointer self-start sm:self-auto">
+                    <i class="fa-solid fa-pen mr-1.5" aria-hidden="true"></i>Write a Review
                 </button>
             </div>
 
-            <!-- Rating Summary Card & Distribution -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center bg-slate-950/60 p-6 rounded-3xl border border-slate-800/80">
-                <div class="text-center space-y-2 border-b md:border-b-0 md:border-r border-slate-800 pb-6 md:pb-0 md:pr-6">
+            <!-- Rating Summary -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-center bg-slate-950/60 p-5 sm:p-6 rounded-3xl border border-slate-800/80">
+                <div class="text-center space-y-1.5 border-b md:border-b-0 md:border-r border-slate-800 pb-5 md:pb-0 md:pr-6">
                     <div id="summary-avg" class="text-5xl font-black text-amber-400">0.0</div>
-                    <div class="text-amber-400 text-sm">★★★★★</div>
+                    <div class="text-amber-400 text-sm" aria-hidden="true">★★★★★</div>
                     <p id="summary-total" class="text-xs text-slate-400 font-bold">0 Reviews</p>
                     <p id="summary-recommend" class="text-xs font-extrabold text-emerald-400 pt-1">0% would recommend</p>
                 </div>
-
                 <div class="md:col-span-2 space-y-2">
                     <span class="text-xs font-black text-slate-300 uppercase tracking-wider block mb-3">Rating Distribution</span>
                     <div class="space-y-2 text-xs">
-                        <div class="flex items-center gap-3"><span class="w-10 text-slate-400 font-bold">5 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-5" class="h-full bg-amber-400 w-0 transition-all duration-1000"></div></div><span id="dist-cnt-5" class="w-8 text-right text-slate-400">0</span></div>
-                        <div class="flex items-center gap-3"><span class="w-10 text-slate-400 font-bold">4 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-4" class="h-full bg-amber-400 w-0 transition-all duration-1000"></div></div><span id="dist-cnt-4" class="w-8 text-right text-slate-400">0</span></div>
-                        <div class="flex items-center gap-3"><span class="w-10 text-slate-400 font-bold">3 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-3" class="h-full bg-amber-400 w-0 transition-all duration-1000"></div></div><span id="dist-cnt-3" class="w-8 text-right text-slate-400">0</span></div>
-                        <div class="flex items-center gap-3"><span class="w-10 text-slate-400 font-bold">2 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-2" class="h-full bg-amber-400 w-0 transition-all duration-1000"></div></div><span id="dist-cnt-2" class="w-8 text-right text-slate-400">0</span></div>
-                        <div class="flex items-center gap-3"><span class="w-10 text-slate-400 font-bold">1 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-1" class="h-full bg-amber-400 w-0 transition-all duration-1000"></div></div><span id="dist-cnt-1" class="w-8 text-right text-slate-400">0</span></div>
+                        <div class="flex items-center gap-3"><span class="w-11 text-slate-400 font-bold">5 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-5" class="h-full bg-amber-400 w-0 transition-all duration-700"></div></div><span id="dist-cnt-5" class="w-7 text-right text-slate-400">0</span></div>
+                        <div class="flex items-center gap-3"><span class="w-11 text-slate-400 font-bold">4 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-4" class="h-full bg-amber-400 w-0 transition-all duration-700"></div></div><span id="dist-cnt-4" class="w-7 text-right text-slate-400">0</span></div>
+                        <div class="flex items-center gap-3"><span class="w-11 text-slate-400 font-bold">3 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-3" class="h-full bg-amber-400 w-0 transition-all duration-700"></div></div><span id="dist-cnt-3" class="w-7 text-right text-slate-400">0</span></div>
+                        <div class="flex items-center gap-3"><span class="w-11 text-slate-400 font-bold">2 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-2" class="h-full bg-amber-400 w-0 transition-all duration-700"></div></div><span id="dist-cnt-2" class="w-7 text-right text-slate-400">0</span></div>
+                        <div class="flex items-center gap-3"><span class="w-11 text-slate-400 font-bold">1 Star</span><div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden"><div id="dist-bar-1" class="h-full bg-amber-400 w-0 transition-all duration-700"></div></div><span id="dist-cnt-1" class="w-7 text-right text-slate-400">0</span></div>
                     </div>
                 </div>
             </div>
 
-            <!-- Filter Chips & Search Bar -->
-            <div class="flex flex-col md:flex-row items-center justify-between gap-4 pt-2">
-                <div class="flex flex-wrap items-center gap-2 w-full md:w-auto overflow-x-auto no-scrollbar pb-2">
-                    <button onclick="setStarFilter('all', this)" class="filter-chip px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition cursor-pointer">All</button>
-                    <button onclick="setStarFilter('5', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">5★</button>
-                    <button onclick="setStarFilter('4', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">4★</button>
-                    <button onclick="setStarFilter('3', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">3★</button>
-                    <button onclick="setStarFilter('verified', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold text-xs transition cursor-pointer">✓ Verified</button>
+            <!-- Filter Chips & Search -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="setStarFilter('all', this)" class="filter-chip px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition cursor-pointer">All</button>
+                    <button type="button" onclick="setStarFilter('5', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">5★</button>
+                    <button type="button" onclick="setStarFilter('4', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">4★</button>
+                    <button type="button" onclick="setStarFilter('3', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">3★</button>
+                    <button type="button" onclick="setStarFilter('verified', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold text-xs transition cursor-pointer">✓ Verified</button>
                 </div>
 
-                <div class="flex items-center gap-3 w-full md:w-auto">
-                    <div class="relative flex-1 md:w-48">
-                        <input type="text" id="search-reviews" oninput="debounceSearch()" placeholder="Search reviews..." class="w-full bg-slate-950 border border-slate-800 text-white text-xs px-3.5 py-2.5 rounded-xl outline-none focus:border-amber-500">
-                    </div>
-                    <select id="sort-select" onchange="loadReviews()" class="bg-slate-950 border border-slate-800 text-white text-xs font-bold px-3 py-2.5 rounded-xl outline-none focus:border-amber-500">
+                <div class="flex items-center gap-2.5 w-full md:w-auto">
+                    <input type="text" id="search-reviews" oninput="debounceSearch()" aria-label="Search reviews" placeholder="Search reviews..."
+                           class="flex-1 md:w-48 bg-slate-950 border border-slate-800 text-white text-xs px-3.5 py-2.5 rounded-xl outline-none focus:border-amber-500">
+                    <select id="sort-select" onchange="loadReviews(true)" aria-label="Sort reviews"
+                            class="bg-slate-950 border border-slate-800 text-white text-xs font-bold px-3 py-2.5 rounded-xl outline-none focus:border-amber-500">
                         <option value="helpful">Most Helpful</option>
                         <option value="newest">Newest</option>
                         <option value="oldest">Oldest</option>
@@ -111,67 +160,79 @@
                 </div>
             </div>
 
-            <!-- Reviews List Container -->
+            <!-- Reviews List -->
             <div id="reviews-list" class="space-y-4">
-                <div class="text-center py-12 text-slate-500 font-bold">Loading reviews...</div>
+                <div class="p-5 rounded-2xl border border-slate-800 cine-skeleton h-28"></div>
+                <div class="p-5 rounded-2xl border border-slate-800 cine-skeleton h-28"></div>
             </div>
 
-            <!-- Pagination / Load More -->
-            <div id="load-more-box" class="text-center pt-4 hidden">
-                <button onclick="loadMoreReviews()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-bold px-8 py-3 rounded-2xl text-xs transition cursor-pointer">
+            <div id="load-more-box" class="text-center pt-2 hidden">
+                <button type="button" onclick="loadMoreReviews()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-bold px-8 py-3 rounded-2xl text-xs transition cursor-pointer">
                     Load More Reviews
                 </button>
             </div>
         </section>
     </main>
 
-    <!-- WRITE REVIEW MODAL -->
-    <div id="review-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-        <div class="glass-card max-w-md w-full p-6 rounded-3xl border border-slate-800 space-y-5 shadow-2xl">
+    <!-- Footer -->
+    <footer class="bg-slate-950/90 border-t border-slate-900 py-7 px-6 mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+            <span>© 2026 CineHub. All Rights Reserved.</span>
+            <a href="/" class="hover:text-white transition font-semibold">Back to Movies</a>
+        </div>
+    </footer>
+
+    <!-- Write Review Modal -->
+    <div id="review-modal" class="fixed inset-0 z-[10060] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4 cine-modal-backdrop"
+         role="dialog" aria-modal="true" aria-labelledby="review-modal-title"
+         onclick="if(event.target===this) closeReviewModal()">
+        <div class="cine-modal-panel cine-card max-w-md w-full p-6 rounded-3xl border border-slate-700/80 space-y-5 shadow-2xl">
             <div class="flex items-center justify-between">
-                <h3 class="text-lg font-black text-white">Write a Review</h3>
-                <button onclick="closeReviewModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+                <h3 id="review-modal-title" class="text-lg font-black text-white">Write a Review</h3>
+                <button type="button" onclick="closeReviewModal()" aria-label="Close review modal"
+                        class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                </button>
             </div>
 
-            <!-- Interactive Stars -->
-            <div class="space-y-1.5 text-center py-2">
+            <div class="space-y-2 text-center py-2">
                 <span class="text-xs font-bold text-slate-400 block">Your Rating</span>
-                <div class="flex justify-center gap-2 text-2xl text-amber-400 cursor-pointer" id="star-rating-container">
-                    <i class="fa-solid fa-star" data-val="1" onclick="selectRating(1)" onmouseover="hoverRating(1)"></i>
-                    <i class="fa-solid fa-star" data-val="2" onclick="selectRating(2)" onmouseover="hoverRating(2)"></i>
-                    <i class="fa-solid fa-star" data-val="3" onclick="selectRating(3)" onmouseover="hoverRating(3)"></i>
-                    <i class="fa-solid fa-star" data-val="4" onclick="selectRating(4)" onmouseover="hoverRating(4)"></i>
-                    <i class="fa-solid fa-star" data-val="5" onclick="selectRating(5)" onmouseover="hoverRating(5)"></i>
+                <div class="flex justify-center gap-2 text-2xl" id="star-rating-container" role="radiogroup" aria-label="Star rating">
+                    <button type="button" onclick="selectRating(1)" onmouseover="hoverRating(1)" aria-label="1 star" class="text-amber-400 cursor-pointer"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+                    <button type="button" onclick="selectRating(2)" onmouseover="hoverRating(2)" aria-label="2 stars" class="text-amber-400 cursor-pointer"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+                    <button type="button" onclick="selectRating(3)" onmouseover="hoverRating(3)" aria-label="3 stars" class="text-amber-400 cursor-pointer"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+                    <button type="button" onclick="selectRating(4)" onmouseover="hoverRating(4)" aria-label="4 stars" class="text-amber-400 cursor-pointer"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+                    <button type="button" onclick="selectRating(5)" onmouseover="hoverRating(5)" aria-label="5 stars" class="text-amber-400 cursor-pointer"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
                 </div>
                 <span id="rating-text-label" class="text-xs font-black text-amber-400">5/5 Masterpiece</span>
             </div>
 
             <div class="space-y-1.5">
-                <label class="text-xs font-bold text-slate-400">Your Review</label>
-                <textarea id="review-text-input" rows="4" oninput="updateCharCount()" placeholder="What did you think about this movie?" class="w-full bg-slate-950 border border-slate-800 text-white text-xs p-3 rounded-xl outline-none focus:border-amber-500"></textarea>
+                <label for="review-text-input" class="text-xs font-bold text-slate-300 block">Your Review</label>
+                <textarea id="review-text-input" rows="4" maxlength="1000" oninput="updateCharCount()" placeholder="What did you think about this movie?"
+                          class="w-full bg-slate-950 border border-slate-800 text-white text-xs p-3 rounded-xl outline-none focus:border-amber-500"></textarea>
                 <div class="flex justify-between text-[10px] text-slate-500">
                     <span>Minimum 5 characters</span>
                     <span id="char-count">0 / 1000</span>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
                 <input type="checkbox" id="spoiler-checkbox" class="rounded accent-amber-500">
-                <label for="spoiler-checkbox" class="text-xs font-bold text-slate-300">⚠ Contains Spoilers</label>
-            </div>
+                <span class="text-xs font-bold text-slate-300">Contains Spoilers</span>
+            </label>
 
-            <div class="flex gap-3 pt-2">
-                <button onclick="closeReviewModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">Cancel</button>
-                <button onclick="submitReview()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-xs transition cursor-pointer">Submit Review</button>
+            <div class="flex gap-3 pt-1">
+                <button type="button" onclick="closeReviewModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">Cancel</button>
+                <button type="button" onclick="submitReview()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-xs transition cursor-pointer">Submit Review</button>
             </div>
         </div>
     </div>
 
-    <!-- Script -->
     <script>
         const urlParams = new URLSearchParams(window.location.search);
         const movieId = parseInt("{{ movie_id | default(0) }}", 10) || parseInt(urlParams.get('movie_id'), 10) || 1;
-
+        let currentMovie = null;
         let currentPage = 1;
         let currentStarFilter = 'all';
         let selectedRatingValue = 5;
@@ -180,22 +241,51 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             currentUser = await CineHub.hydrateAuthNav();
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeReviewModal();
+            });
+            await loadMovie();
+            loadRatingSummary();
+            loadReviews(true);
+        });
+
+        async function loadMovie() {
+            const skel = document.getElementById('movie-skeleton');
+            const banner = document.getElementById('movie-banner');
+            const errBox = document.getElementById('movie-error');
             try {
                 const movie = await CineHub.api(`/api/movies/${movieId}`);
+                currentMovie = movie;
                 document.getElementById('m-title').innerText = movie.title;
-                document.getElementById('m-genre').innerText = `${movie.genre || 'Cinema'} • ${movie.duration || '2h 20m'} • ★ ${movie.rating ?? 'N/A'}`;
+                document.getElementById('m-genre').innerText = movie.genre || 'Feature Film';
+                document.getElementById('m-rating').innerText = `★ ${movie.rating ?? 'N/A'}/10`;
+                document.getElementById('m-duration').innerHTML = `<i class="fa-regular fa-clock mr-1" aria-hidden="true"></i>${CineHub.escapeHtml(movie.duration || '2h 20m')}`;
                 document.getElementById('m-desc').innerText = movie.description || 'Experience it live on the big screen at CineHub.';
-                document.getElementById('m-poster').src = movie.poster_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
+                const poster = document.getElementById('m-poster');
+                poster.src = CineHub.safeUrl(movie.poster_url, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=600');
+                poster.alt = `${movie.title} poster`;
                 document.getElementById('book-ticket-link').href = `/pick-showtime?movie_id=${movie.movie_id}`;
                 document.title = `${movie.title} - Reviews & Details - CineHub`;
+
+                const trailerBtn = document.getElementById('watch-trailer-btn');
+                if (!CineHub.toYouTubeEmbed(movie.trailer_url)) {
+                    trailerBtn.classList.add('opacity-70');
+                    document.getElementById('trailer-unavailable-note').classList.remove('hidden');
+                }
+                skel.classList.add('hidden');
+                banner.classList.remove('hidden');
             } catch (err) {
-                document.getElementById('m-title').innerText = 'Movie Not Found';
-                document.getElementById('m-desc').innerText = err.message;
+                skel.classList.add('hidden');
+                document.getElementById('movie-error-text').innerText = err.message;
+                errBox.classList.remove('hidden');
                 CineHub.toast(err.message, 'error');
             }
-            loadRatingSummary();
-            loadReviews();
-        });
+        }
+
+        function openMovieTrailer() {
+            if (!currentMovie) return;
+            CineHub.openTrailerModal(currentMovie.trailer_url, currentMovie.title);
+        }
 
         async function loadRatingSummary() {
             try {
@@ -223,10 +313,10 @@
                 if (!data.reviews || data.reviews.length === 0) {
                     container.innerHTML = `
                         <div class="text-center py-12 space-y-3 bg-slate-950/40 rounded-2xl border border-slate-800">
-                            <i class="fa-solid fa-film text-3xl text-slate-600"></i>
+                            <i class="fa-solid fa-film text-3xl text-slate-600" aria-hidden="true"></i>
                             <h4 class="text-sm font-bold text-white">No reviews yet</h4>
                             <p class="text-xs text-slate-400">Be the first person to share your experience!</p>
-                            <button onclick="openReviewModal()" class="mt-2 bg-amber-500 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs cursor-pointer">Write the First Review</button>
+                            <button type="button" onclick="openReviewModal()" class="mt-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs cursor-pointer">Write the First Review</button>
                         </div>`;
                     document.getElementById('load-more-box').classList.add('hidden');
                     return;
@@ -239,36 +329,37 @@
                     const safeName = CineHub.escapeHtml(name);
                     const reviewTextId = `review-txt-${r.review_id}`;
                     return `
-                        <div class="bg-slate-950/60 p-5 rounded-2xl border border-slate-800/80 space-y-3">
-                            <div class="flex items-center justify-between">
+                        <article class="bg-slate-950/60 p-5 rounded-2xl border border-slate-800/80 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 text-white flex items-center justify-center font-black text-xs shadow-md">${CineHub.escapeHtml(initials)}</div>
+                                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 text-white flex items-center justify-center font-black text-xs shadow-md shrink-0">${CineHub.escapeHtml(initials)}</div>
                                     <div>
                                         <h4 class="font-extrabold text-sm text-white">${safeName}</h4>
-                                        <div class="flex items-center gap-2 mt-0.5">
-                                            <span class="text-amber-400 text-xs">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+                                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                            <span class="text-amber-400 text-xs" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
                                             ${r.is_verified ? '<span class="px-2 py-0.5 rounded-md bg-emerald-950 border border-emerald-800 text-emerald-400 text-[9px] font-black uppercase">✓ Verified Booking</span>' : ''}
                                         </div>
                                     </div>
                                 </div>
-                                <span class="text-[10px] text-slate-500">${CineHub.escapeHtml((r.created_at || 'Recently').slice(0, 10))}</span>
+                                <span class="text-[10px] text-slate-500 shrink-0">${CineHub.escapeHtml((r.created_at || 'Recently').slice(0, 10))}</span>
                             </div>
                             ${r.is_spoiler ? `
                                 <div class="bg-slate-900/80 p-3 rounded-xl border border-rose-900/40 space-y-2">
                                     <div class="flex items-center justify-between text-[11px] text-rose-400 font-bold">
-                                        <span>⚠ Contains Spoilers</span>
-                                        <button onclick="revealSpoiler(${r.review_id})" id="reveal-btn-${r.review_id}" class="bg-rose-950 hover:bg-rose-900 px-3 py-1 rounded-lg text-white cursor-pointer transition">Reveal Review</button>
+                                        <span>Contains Spoilers</span>
+                                        <button type="button" onclick="revealSpoiler(${r.review_id})" id="reveal-btn-${r.review_id}" class="bg-rose-950 hover:bg-rose-900 px-3 py-1 rounded-lg text-white cursor-pointer transition">Reveal Review</button>
                                     </div>
                                     <p id="${reviewTextId}" class="text-xs text-slate-300 spoiler-blur">"${safeText}"</p>
                                 </div>` : `
                                 <p class="text-xs text-slate-300 leading-relaxed">"${safeText}"</p>`}
                             <div class="flex items-center justify-between pt-1">
-                                <button onclick="reportReview(${r.review_id})" class="text-[10px] font-bold text-slate-500 hover:text-slate-300 cursor-pointer">Report</button>
-                                <button onclick="markHelpful(${r.review_id})" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-regular fa-thumbs-up text-rose-500"></i> Helpful (${r.helpful_count})
+                                <button type="button" onclick="reportReview(${r.review_id})" class="text-[10px] font-bold text-slate-500 hover:text-slate-300 cursor-pointer">Report</button>
+                                <button type="button" onclick="markHelpful(${r.review_id})" aria-label="Mark review helpful (${r.helpful_count} votes)"
+                                        class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-regular fa-thumbs-up text-rose-500" aria-hidden="true"></i> Helpful (${r.helpful_count})
                                 </button>
                             </div>
-                        </div>`;
+                        </article>`;
                 }).join('');
 
                 if (reset) container.innerHTML = html;
@@ -311,11 +402,19 @@
 
         async function reportReview(reviewId) {
             if (!currentUser) { CineHub.toast('Please sign in to report a review.', 'warning'); CineHub.redirectToLogin(); return; }
-            const reason = prompt('Reason for reporting (Spam, Spoiler, Offensive):', 'Spam');
+            const reason = await CineHub.promptModal({
+                title: 'Report Review',
+                message: 'Tell our moderators why this review should be checked (e.g. Spam, Spoiler, Offensive).',
+                label: 'Reason',
+                placeholder: 'Spam, unlabelled spoiler, offensive content...',
+                defaultValue: 'Spam',
+                confirmText: 'Submit Report',
+                maxLength: 200,
+            });
             if (!reason) return;
             try {
                 await CineHub.api(`/api/reviews/${reviewId}/report`, { method: 'POST', body: { reason } });
-                CineHub.toast('Review reported to moderators.', 'info');
+                CineHub.toast('Review reported to moderators. Thank you!', 'info');
             } catch (err) { CineHub.toast(err.message, 'error'); }
         }
 
@@ -325,22 +424,29 @@
                 setTimeout(() => CineHub.redirectToLogin(window.location.pathname + window.location.search), 450);
                 return;
             }
-            document.getElementById('review-modal').classList.remove('hidden');
+            const m = document.getElementById('review-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            document.getElementById('review-text-input').focus();
         }
-        function closeReviewModal() { document.getElementById('review-modal').classList.add('hidden'); }
+        function closeReviewModal() {
+            const m = document.getElementById('review-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
 
         function selectRating(val) {
             selectedRatingValue = val;
             const labels = ['1/5 Poor', '2/5 Below Expectations', '3/5 Average', '4/5 Great Watch', '5/5 Masterpiece'];
             document.getElementById('rating-text-label').innerText = labels[val - 1];
-            document.querySelectorAll('#star-rating-container i').forEach((star, idx) => {
-                star.style.color = idx < val ? '#fbbf24' : '#475569';
+            document.querySelectorAll('#star-rating-container button').forEach((btn, idx) => {
+                btn.className = idx < val ? 'text-amber-400 cursor-pointer' : 'text-slate-600 cursor-pointer';
             });
         }
 
         function hoverRating(val) {
-            document.querySelectorAll('#star-rating-container i').forEach((star, idx) => {
-                star.style.color = idx < val ? '#f59e0b' : '#475569';
+            document.querySelectorAll('#star-rating-container button').forEach((btn, idx) => {
+                btn.className = idx < val ? 'text-amber-300 cursor-pointer' : 'text-slate-600 cursor-pointer';
             });
         }
 

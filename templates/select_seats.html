@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 
     <style>
@@ -79,7 +80,7 @@
         }
     </style>
 </head>
-<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+<body data-no-mobile-nav="true" class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
 
     <!-- Ambient Cinema Background Gradient -->
     <div class="fixed inset-0 pointer-events-none z-0">

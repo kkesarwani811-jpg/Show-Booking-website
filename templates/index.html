@@ -3,418 +3,345 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CineHub - Premium Movie Experience</title>
+    <title>CineHub - Premium Movie Booking Experience</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 </head>
-<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-rose-500 selection:text-white">
+<body data-active-nav="movies" class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
 
     <!-- Ambient Glow -->
-    <div class="fixed inset-0 pointer-events-none z-0">
+    <div class="fixed inset-0 pointer-events-none z-0" aria-hidden="true">
         <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-rose-600/10 blur-[140px] rounded-full"></div>
     </div>
 
     <!-- Navigation Bar -->
-    <header class="relative z-30 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between sticky top-0">
-        <div class="flex items-center gap-8">
-            <a href="/" class="text-2xl font-black tracking-tight text-white flex items-center gap-1">
-                <span class="text-rose-600">CINE</span>HUB
-            </a>
-            
-            <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400">
-                <a href="/" class="text-white">Movies</a>
-                <a href="/cinema-explorer" class="text-rose-400 hover:text-rose-300 flex items-center gap-1.5">
-                    <i class="fa-solid fa-compass animate-spin text-[10px]" style="animation-duration: 10s;"></i>
-                    <span>Cinemas</span>
+    <header class="relative z-30 border-b border-slate-800/80 bg-[#030712]/85 backdrop-blur-xl px-4 sm:px-6 py-3.5 sticky top-0">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-6 lg:gap-8 min-w-0">
+                <a href="/" class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1 shrink-0" aria-label="CineHub Home">
+                    <span class="text-rose-600">CINE</span>HUB
                 </a>
-                <a href="/rewards" class="hover:text-white transition">Rewards</a>
-                <a href="/booking-history" class="hover:text-white transition">My Bookings</a>
-            </nav>
-        </div>
 
-        <div class="flex items-center gap-4">
-            <!-- Search Form with Clickable Submit Icon & Live Auto-Suggest -->
-            <form action="/search" method="GET" class="relative" id="nav-search-form">
-                <input id="nav-search-input"
-                       name="q" 
-                       autocomplete="off"
-                       placeholder="Search movies, genre..." 
-                       class="bg-slate-900/90 border border-slate-800 rounded-full px-4 py-2 pl-9 pr-4 text-xs text-slate-200 focus:outline-none focus:border-rose-500 w-44 sm:w-64 transition">
-                <button type="submit" 
-                        title="Click to Search"
-                        class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs transition p-1 cursor-pointer">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+                <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400" aria-label="Primary navigation">
+                    <a href="/" class="text-white" aria-current="page">Movies</a>
+                    <a href="/cinema-explorer" class="text-rose-400 hover:text-rose-300 flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-compass text-[10px]" aria-hidden="true"></i>
+                        <span>Cinemas</span>
+                    </a>
+                    <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                    <a href="/booking-history" class="hover:text-white transition">My Bookings</a>
+                </nav>
+            </div>
+
+            <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                <!-- Search Form -->
+                <form action="/search" method="GET" class="relative" id="nav-search-form" role="search">
+                    <input id="nav-search-input"
+                           name="q"
+                           autocomplete="off"
+                           aria-label="Search movies or genres"
+                           placeholder="Search movies..."
+                           class="bg-slate-900/90 border border-slate-800 rounded-full px-4 py-2 pl-9 pr-3 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-rose-500 w-36 sm:w-56 md:w-64 transition">
+                    <button type="submit"
+                            aria-label="Submit movie search"
+                            class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs transition p-1 cursor-pointer">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    </button>
+
+                    <!-- Live Auto-Suggest Dropdown -->
+                    <div id="search-suggestions"
+                         role="listbox"
+                         aria-label="Movie search suggestions"
+                         class="hidden absolute right-0 sm:left-0 sm:right-0 top-full mt-2 w-72 sm:w-auto bg-slate-950/95 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden z-50 backdrop-blur-xl divide-y divide-slate-800/60 max-h-80 overflow-y-auto">
+                    </div>
+                </form>
+
+                <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden lg:inline-block">
+                    Find Theaters
+                </a>
+                <div id="auth-nav-slot" class="hidden md:block shrink-0"></div>
+                <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
+                        class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-rose-500/50 text-slate-200 flex items-center justify-center transition cursor-pointer shrink-0">
+                    <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
                 </button>
-
-                <!-- Live Auto-Suggest Dropdown -->
-                <div id="search-suggestions" 
-                     class="hidden absolute left-0 right-0 top-full mt-2 bg-slate-950/95 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden z-50 backdrop-blur-xl divide-y divide-slate-800/60 max-h-80 overflow-y-auto">
-                </div>
-            </form>
-            <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden sm:inline-block">
-                Find Theaters
-            </a>
-            <div id="auth-nav-slot" class="shrink-0"></div>
+            </div>
         </div>
     </header>
 
     <!-- Main Movie Showcase -->
-    <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-10">
-        
-        <!-- BookMyShow Style Wide Hero Billboard Carousel (Matching Screenshot) -->
-        <div class="relative w-full overflow-hidden rounded-3xl border border-slate-800/80 shadow-2xl bg-slate-950 group/hero"
-             id="hero-carousel-wrapper">
-            
-            <!-- Slides Track -->
-            <div id="hero-slides-track" 
-                 class="flex transition-transform duration-700 ease-out"
-                 style="transform: translateX(0%);">
-                
-                <!-- Slide 1: Mumbai's Biggest Design & Cinema Weekend (Matching Screenshot) -->
-                <div class="min-w-full relative h-[240px] sm:h-[300px] md:h-[360px] flex items-center overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1600&auto=format&fit=crop&q=80" 
-                         alt="Design Weekend" 
-                         class="absolute inset-0 w-full h-full object-cover">
-                    <!-- Crimson & Dark Overlay Gradient -->
-                    <div class="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-black/30 z-10"></div>
-                    
-                    <div class="relative z-20 px-6 sm:px-12 md:px-16 max-w-3xl space-y-3 sm:space-y-4">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 rounded-md bg-rose-600/90 text-white font-black text-[10px] tracking-wider uppercase">
-                                AD DESIGN SHOW 2026
-                            </span>
-                            <span class="text-xs text-rose-300 font-bold hidden sm:inline-block">IN ASSOCIATION WITH PIDILITE</span>
-                        </div>
-                        <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight uppercase">
-                            MUMBAI'S BIGGEST<br class="hidden sm:inline"> DESIGN WEEKEND
-                        </h1>
-                        <div class="flex flex-wrap items-center gap-4 pt-1">
-                            <a href="/cinema-explorer" 
-                               class="bg-white hover:bg-slate-200 text-slate-950 font-black text-xs sm:text-sm px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl shadow-xl transition inline-flex items-center gap-2">
-                                <span>Book for ₹1,199</span>
-                                <i class="fa-solid fa-arrow-right text-xs"></i>
-                            </a>
-                            <div class="text-xs sm:text-sm font-bold text-slate-300 flex items-center gap-2">
-                                <i class="fa-regular fa-calendar text-rose-500"></i>
-                                <span>NOVEMBER 13 | 14 | 15 • Jio World Convention Centre, BKC</span>
-                            </div>
-                        </div>
+    <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 md:px-8 py-6 md:py-8 space-y-10">
+
+        <!-- Dynamic Featured Movies Hero Carousel -->
+        <section aria-label="Featured movies carousel" class="relative w-full overflow-hidden rounded-3xl border border-slate-800/80 shadow-2xl bg-slate-950" id="hero-carousel-wrapper">
+
+            <!-- Hero Skeleton Loader (exact height to prevent layout shift) -->
+            <div id="hero-skeleton" class="h-[300px] sm:h-[340px] md:h-[400px] w-full cine-skeleton flex items-center px-6 sm:px-12 md:px-16">
+                <div class="max-w-xl w-full space-y-4">
+                    <div class="flex gap-2">
+                        <div class="h-5 w-24 rounded-md bg-slate-800/90"></div>
+                        <div class="h-5 w-20 rounded-md bg-slate-800/70"></div>
+                    </div>
+                    <div class="h-10 sm:h-12 w-3/4 rounded-xl bg-slate-800/90"></div>
+                    <div class="space-y-2">
+                        <div class="h-3.5 w-full rounded bg-slate-800/70"></div>
+                        <div class="h-3.5 w-2/3 rounded bg-slate-800/60"></div>
+                    </div>
+                    <div class="flex gap-3 pt-2">
+                        <div class="h-11 w-32 rounded-xl bg-slate-800/90"></div>
+                        <div class="h-11 w-36 rounded-xl bg-slate-800/70"></div>
                     </div>
                 </div>
-
-                <!-- Slide 2: Dune Part Two IMAX Experience -->
-                <div class="min-w-full relative h-[240px] sm:h-[300px] md:h-[360px] flex items-center overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1534447677768-be436bb09401?w=1600&auto=format&fit=crop&q=80" 
-                         alt="Dune 2" 
-                         class="absolute inset-0 w-full h-full object-cover">
-                    <div class="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-transparent z-10"></div>
-                    
-                    <div class="relative z-20 px-6 sm:px-12 md:px-16 max-w-3xl space-y-3 sm:space-y-4">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 rounded-md bg-amber-500/90 text-black font-black text-[10px] tracking-wider uppercase">
-                                IMAX 70MM SPECIAL
-                            </span>
-                            <span class="text-xs text-amber-300 font-bold hidden sm:inline-block">EXPERIENCE THE CINEMATIC MASTERPIECE</span>
-                        </div>
-                        <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight uppercase">
-                            DUNE: PART TWO
-                        </h1>
-                        <p class="text-xs sm:text-sm text-slate-300 max-w-xl line-clamp-2">
-                            Paul Atreides unites with Chani and the Fremen in an all-out battle for Arrakis. Experience it in IMAX with 12-channel laser audio.
-                        </p>
-                        <div class="flex flex-wrap items-center gap-4 pt-1">
-                            <a href="/pick-showtime?movie_id=1" 
-                               class="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm px-6 py-2.5 sm:py-3 rounded-xl shadow-xl shadow-rose-950/50 transition inline-flex items-center gap-2">
-                                <span>Book Prime Seats</span>
-                                <i class="fa-solid fa-arrow-right text-xs"></i>
-                            </a>
-                            <div class="text-xs sm:text-sm font-bold text-slate-300 flex items-center gap-2">
-                                <i class="fa-solid fa-film text-rose-500"></i>
-                                <span>IMAX 3D • 4DX • DOLBY ATMOS</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Slide 3: Deadpool & Wolverine -->
-                <div class="min-w-full relative h-[240px] sm:h-[300px] md:h-[360px] flex items-center overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=1600&auto=format&fit=crop&q=80" 
-                         alt="Deadpool & Wolverine" 
-                         class="absolute inset-0 w-full h-full object-cover">
-                    <div class="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-transparent z-10"></div>
-                    
-                    <div class="relative z-20 px-6 sm:px-12 md:px-16 max-w-3xl space-y-3 sm:space-y-4">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 rounded-md bg-rose-600/90 text-white font-black text-[10px] tracking-wider uppercase">
-                                SUMMER BLOCKBUSTER
-                            </span>
-                            <span class="text-xs text-rose-300 font-bold hidden sm:inline-block">NOW TICKETING NATIONWIDE</span>
-                        </div>
-                        <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight uppercase">
-                            DEADPOOL &amp; WOLVERINE
-                        </h1>
-                        <p class="text-xs sm:text-sm text-slate-300 max-w-xl line-clamp-2">
-                            The ultimate team-up of the year in 4DX motion seats and crystal-clear 3D audio. Tickets selling out fast!
-                        </p>
-                        <div class="flex flex-wrap items-center gap-4 pt-1">
-                            <a href="/pick-showtime?movie_id=14" 
-                               class="bg-white hover:bg-slate-200 text-slate-950 font-black text-xs sm:text-sm px-6 py-2.5 sm:py-3 rounded-xl shadow-xl transition inline-flex items-center gap-2">
-                                <span>Book Tickets</span>
-                                <i class="fa-solid fa-arrow-right text-xs"></i>
-                            </a>
-                            <div class="text-xs sm:text-sm font-bold text-slate-300 flex items-center gap-2">
-                                <i class="fa-solid fa-couch text-rose-500"></i>
-                                <span>Recliner Luxe • 4DX Active Screens</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Slide 4: Interactive Cinema Explorer -->
-                <div class="min-w-full relative h-[240px] sm:h-[300px] md:h-[360px] flex items-center overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1600&auto=format&fit=crop&q=80" 
-                         alt="Cinema Explorer" 
-                         class="absolute inset-0 w-full h-full object-cover">
-                    <div class="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-transparent z-10"></div>
-                    
-                    <div class="relative z-20 px-6 sm:px-12 md:px-16 max-w-3xl space-y-3 sm:space-y-4">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 rounded-md bg-sky-500/90 text-white font-black text-[10px] tracking-wider uppercase">
-                                MAP DISCOVERY MODE
-                            </span>
-                            <span class="text-xs text-sky-300 font-bold hidden sm:inline-block">FIND YOUR PERFECT SCREEN</span>
-                        </div>
-                        <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight uppercase">
-                            EXPLORE NEARBY CINEMAS
-                        </h1>
-                        <p class="text-xs sm:text-sm text-slate-300 max-w-xl line-clamp-2">
-                            Interactive map of nearby IMAX, 4DX, and Dolby Atmos theaters with acoustics, amenities, parking, and starting ticket prices.
-                        </p>
-                        <div class="flex flex-wrap items-center gap-4 pt-1">
-                            <a href="/cinema-explorer" 
-                               class="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm px-6 py-2.5 sm:py-3 rounded-xl shadow-xl shadow-rose-950/50 transition inline-flex items-center gap-2">
-                                <span>Launch Live Map</span>
-                                <i class="fa-solid fa-compass text-xs"></i>
-                            </a>
-                            <div class="text-xs sm:text-sm font-bold text-slate-300 flex items-center gap-2">
-                                <i class="fa-solid fa-location-dot text-rose-500"></i>
-                                <span>Mumbai • Pune • Delhi • Bengaluru</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
             </div>
 
-            <!-- Left & Right Arrow Controls (BookMyShow Style) -->
-            <button onclick="changeHeroSlide(-1)" 
-                    title="Previous Slide"
-                    class="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/20 backdrop-blur-md shadow-2xl flex items-center justify-center transition opacity-80 hover:opacity-100 hover:scale-105">
-                <i class="fa-solid fa-chevron-left text-xs sm:text-sm"></i>
+            <!-- Live Slides Track -->
+            <div id="hero-slides-track" class="hidden flex transition-transform duration-700 ease-out" style="transform: translateX(0%);"></div>
+
+            <!-- Carousel Controls -->
+            <button type="button" id="hero-prev-btn" onclick="changeHeroSlide(-1)" aria-label="Previous featured movie"
+                    class="hidden absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/20 backdrop-blur-md shadow-2xl items-center justify-center transition opacity-85 hover:opacity-100 hover:scale-105 cursor-pointer">
+                <i class="fa-solid fa-chevron-left text-xs sm:text-sm" aria-hidden="true"></i>
             </button>
-            <button onclick="changeHeroSlide(1)" 
-                    title="Next Slide"
-                    class="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/20 backdrop-blur-md shadow-2xl flex items-center justify-center transition opacity-80 hover:opacity-100 hover:scale-105">
-                <i class="fa-solid fa-chevron-right text-xs sm:text-sm"></i>
+            <button type="button" id="hero-next-btn" onclick="changeHeroSlide(1)" aria-label="Next featured movie"
+                    class="hidden absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-rose-600 text-white border border-white/20 backdrop-blur-md shadow-2xl items-center justify-center transition opacity-85 hover:opacity-100 hover:scale-105 cursor-pointer">
+                <i class="fa-solid fa-chevron-right text-xs sm:text-sm" aria-hidden="true"></i>
             </button>
 
-            <!-- Bottom Center Dots Pagination (Matching Screenshot) -->
-            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2" id="hero-dots-container">
-                <button onclick="goToHeroSlide(0)" class="hero-dot h-1.5 rounded-full transition-all duration-300 w-6 bg-white"></button>
-                <button onclick="goToHeroSlide(1)" class="hero-dot h-1.5 rounded-full transition-all duration-300 w-1.5 bg-white/40"></button>
-                <button onclick="goToHeroSlide(2)" class="hero-dot h-1.5 rounded-full transition-all duration-300 w-1.5 bg-white/40"></button>
-                <button onclick="goToHeroSlide(3)" class="hero-dot h-1.5 rounded-full transition-all duration-300 w-1.5 bg-white/40"></button>
-            </div>
-        </div>
+            <!-- Pagination Dots -->
+            <div id="hero-dots-container" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 items-center gap-2" role="tablist" aria-label="Featured slide selector"></div>
+        </section>
 
-        <!-- Recommended Movies (BookMyShow Style Carousel) -->
-        <div class="space-y-4 relative">
+        <!-- Now Showing Movies Carousel -->
+        <section class="space-y-4 relative" aria-label="Recommended movies">
             <div class="flex items-center justify-between pb-1">
-                <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-                    <span>Recommended Movies</span>
-                </h2>
-                <a href="/cinema-explorer" class="text-xs sm:text-sm font-bold text-rose-500 hover:text-rose-400 flex items-center gap-1 transition">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">Now Showing</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Live theatrical releases synced with CineHub theaters</p>
+                </div>
+                <a href="/search?q=" class="text-xs sm:text-sm font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 transition">
                     <span>See All</span>
-                    <i class="fa-solid fa-angle-right text-[11px]"></i>
+                    <i class="fa-solid fa-angle-right text-[11px]" aria-hidden="true"></i>
                 </a>
             </div>
 
-            <!-- Carousel Container with Navigation Arrows -->
             <div class="relative group/carousel">
-                <!-- Left Arrow -->
-                <button onclick="scrollMovieCarousel(-1)" 
-                        id="carousel-prev-btn"
-                        class="absolute -left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-slate-950/85 hover:bg-rose-600 text-white border border-slate-700/80 shadow-2xl flex items-center justify-center transition-all opacity-0 group-hover/carousel:opacity-100 disabled:opacity-0">
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                <button type="button" onclick="scrollMovieCarousel(-1)" id="carousel-prev-btn" aria-label="Scroll movies left"
+                        class="hidden sm:flex absolute -left-3 top-[38%] -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-slate-950/90 hover:bg-rose-600 text-white border border-slate-700/80 shadow-2xl items-center justify-center transition-all opacity-0 group-hover/carousel:opacity-100 cursor-pointer">
+                    <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
                 </button>
 
-                <!-- Movie Horizontal Cards Track -->
-                <div id="movie-grid" 
-                     class="flex gap-5 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 scrollbar-none"
-                     style="scrollbar-width: none; -ms-overflow-style: none;">
-                    <!-- Movie cards load dynamically -->
+                <!-- Horizontal Movie Track (seeded with shimmer skeletons) -->
+                <div id="movie-grid" class="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-4 pt-1 px-0.5 scrollbar-none">
+                    <!-- Skeleton Cards -->
+                    <div class="shrink-0 w-40 sm:w-52 space-y-2.5"><div class="aspect-[2/3] rounded-2xl cine-skeleton border border-slate-800"></div><div class="h-4 w-3/4 rounded cine-skeleton"></div><div class="h-3 w-1/2 rounded cine-skeleton"></div></div>
+                    <div class="shrink-0 w-40 sm:w-52 space-y-2.5"><div class="aspect-[2/3] rounded-2xl cine-skeleton border border-slate-800"></div><div class="h-4 w-3/4 rounded cine-skeleton"></div><div class="h-3 w-1/2 rounded cine-skeleton"></div></div>
+                    <div class="shrink-0 w-40 sm:w-52 space-y-2.5"><div class="aspect-[2/3] rounded-2xl cine-skeleton border border-slate-800"></div><div class="h-4 w-3/4 rounded cine-skeleton"></div><div class="h-3 w-1/2 rounded cine-skeleton"></div></div>
+                    <div class="shrink-0 w-40 sm:w-52 space-y-2.5"><div class="aspect-[2/3] rounded-2xl cine-skeleton border border-slate-800"></div><div class="h-4 w-3/4 rounded cine-skeleton"></div><div class="h-3 w-1/2 rounded cine-skeleton"></div></div>
+                    <div class="shrink-0 w-40 sm:w-52 space-y-2.5"><div class="aspect-[2/3] rounded-2xl cine-skeleton border border-slate-800"></div><div class="h-4 w-3/4 rounded cine-skeleton"></div><div class="h-3 w-1/2 rounded cine-skeleton"></div></div>
                 </div>
 
-                <!-- Right Arrow (BookMyShow Circular Action) -->
-                <button onclick="scrollMovieCarousel(1)" 
-                        id="carousel-next-btn"
-                        class="absolute -right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-slate-950/85 hover:bg-rose-600 text-white border border-slate-700/80 shadow-2xl flex items-center justify-center transition-all opacity-90 hover:opacity-100 hover:scale-105">
-                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                <button type="button" onclick="scrollMovieCarousel(1)" id="carousel-next-btn" aria-label="Scroll movies right"
+                        class="hidden sm:flex absolute -right-3 top-[38%] -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-slate-950/90 hover:bg-rose-600 text-white border border-slate-700/80 shadow-2xl items-center justify-center transition-all opacity-90 hover:opacity-100 hover:scale-105 cursor-pointer">
+                    <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
                 </button>
             </div>
-        </div>
+        </section>
+
+        <!-- Experience Discovery Banner -->
+        <section class="cine-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-xl">
+            <div class="space-y-1.5">
+                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-black uppercase tracking-wider">Interactive Map</span>
+                <h2 class="text-xl sm:text-2xl font-black text-white">Explore Nearby IMAX, 4DX &amp; Dolby Atmos Theaters</h2>
+                <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">Compare sound systems, seating amenities, distances, and live ticket pricing on CineHub's live cinema map.</p>
+            </div>
+            <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-6 py-3.5 rounded-2xl shadow-lg shadow-rose-950/40 transition shrink-0 inline-flex items-center gap-2">
+                <i class="fa-solid fa-compass" aria-hidden="true"></i>
+                <span>Open Cinema Explorer</span>
+            </a>
+        </section>
     </main>
 
+    <!-- Footer -->
+    <footer class="bg-slate-950/90 border-t border-slate-900 py-8 px-6 mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <div class="flex items-center gap-2">
+                <span class="text-base font-black text-white"><span class="text-rose-600">CINE</span>HUB</span>
+                <span class="text-slate-600">•</span>
+                <span>© 2026 CineHub. All Rights Reserved.</span>
+            </div>
+            <nav class="flex flex-wrap items-center gap-5 font-semibold" aria-label="Footer navigation">
+                <a href="/" class="hover:text-white transition">Movies</a>
+                <a href="/cinema-explorer" class="hover:text-white transition">Cinemas</a>
+                <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                <a href="/booking-history" class="hover:text-white transition">Bookings</a>
+            </nav>
+        </div>
+    </footer>
+
     <script>
+        const FALLBACK_POSTER = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1200&auto=format&fit=crop&q=80';
+        let catalogMovies = [];
+        let featuredMovies = [];
+        let currentHeroSlide = 0;
+        let heroAutoplayTimer = null;
+
         function scrollMovieCarousel(direction) {
             const container = document.getElementById('movie-grid');
-            const cardWidth = 240; // Card width + gap
-            container.scrollBy({ left: direction * cardWidth * 2, behavior: 'smooth' });
+            const step = window.innerWidth < 640 ? 180 : 440;
+            container.scrollBy({ left: direction * step, behavior: 'smooth' });
         }
 
-        async function loadMovies() {
-            try {
-                const res = await fetch('/api/movies');
-                const movies = await res.json();
-                const grid = document.getElementById('movie-grid');
-                
-                // Formats vote display e.g. 76.1K
-                const voteCounts = ['76.1K', '65.4K', '52.8K', '43.2K', '38.9K', '29.1K', '24.5K', '18.7K'];
-
-                grid.innerHTML = movies.map((m, idx) => {
-                    const votes = voteCounts[idx % voteCounts.length];
-                    const isUpcoming = m.rating === 0;
-
-                    return `
-                    <div class="shrink-0 w-48 sm:w-56 group cursor-pointer transition-transform duration-300 hover:-translate-y-1.5"
-                         onclick="window.location.href='/movie/${m.movie_id}'">
-                        
-                        <!-- Poster Card with Bottom Overlay -->
-                        <div class="relative overflow-hidden aspect-[2/3] rounded-2xl border border-slate-800 shadow-xl bg-slate-900 group-hover:border-slate-700 transition">
-                            <img src="${CineHub.escapeHtml(m.poster_url)}" 
-                                 alt="${CineHub.escapeHtml(m.title)}" 
-                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                 onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';">
-                            
-                            <!-- BookMyShow Bottom Rating / Votes Pill Bar -->
-                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent px-3 pt-6 pb-2.5 flex items-center justify-between">
-                                ${isUpcoming ? `
-                                    <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                                        <i class="fa-solid fa-thumbs-up text-[11px]"></i>
-                                        <span class="text-white">${CineHub.escapeHtml(m.duration || 'Coming Soon')}</span>
-                                    </div>
-                                ` : `
-                                    <div class="flex items-center gap-1.5 text-xs font-bold text-rose-500">
-                                        <i class="fa-solid fa-star text-[11px]"></i>
-                                        <span class="text-white">${m.rating}/10</span>
-                                        <span class="text-[10px] text-slate-400 font-medium">${CineHub.escapeHtml(m.duration || '')}</span>
-                                    </div>
-                                `}
-                            </div>
+        function renderHeroFallback(message, showRetry = false) {
+            const skel = document.getElementById('hero-skeleton');
+            const track = document.getElementById('hero-slides-track');
+            skel.classList.add('hidden');
+            track.classList.remove('hidden');
+            track.innerHTML = `
+                <div class="min-w-full relative h-[280px] sm:h-[320px] md:h-[360px] flex items-center justify-center bg-gradient-to-br from-slate-900 via-[#030712] to-rose-950/40 px-6 text-center">
+                    <div class="max-w-md space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-xl mx-auto">
+                            <i class="fa-solid fa-clapperboard" aria-hidden="true"></i>
                         </div>
-
-                        <!-- Details below Poster -->
-                        <div class="pt-2.5 px-0.5 space-y-1">
-                            <h3 class="font-bold text-sm sm:text-base text-white group-hover:text-rose-400 transition truncate leading-snug">
-                                ${CineHub.escapeHtml(m.title)}
-                            </h3>
-                            <p class="text-xs text-slate-400 font-medium truncate">
-                                ${CineHub.escapeHtml(m.genre || 'Action / Drama')}
-                            </p>
-                        </div>
+                        <h1 class="text-xl sm:text-2xl font-black text-white">No Featured Movies Available</h1>
+                        <p class="text-xs text-slate-400">${CineHub.escapeHtml(message)}</p>
+                        ${showRetry ? '<button type="button" onclick="loadCatalog()" class="mt-1 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer">Retry</button>' : '<a href="/cinema-explorer" class="inline-block mt-1 bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 rounded-xl text-xs font-bold">Explore Cinemas</a>'}
                     </div>
-                    `;
-                }).join('');
-            } catch(e) {
-                console.error("Error loading movies:", e);
+                </div>`;
+            document.getElementById('hero-prev-btn').classList.add('hidden');
+            document.getElementById('hero-next-btn').classList.add('hidden');
+            document.getElementById('hero-dots-container').classList.add('hidden');
+        }
+
+        function renderHeroCarousel(movies) {
+            const skel = document.getElementById('hero-skeleton');
+            const track = document.getElementById('hero-slides-track');
+            const prevBtn = document.getElementById('hero-prev-btn');
+            const nextBtn = document.getElementById('hero-next-btn');
+            const dotsEl = document.getElementById('hero-dots-container');
+
+            featuredMovies = [...movies]
+                .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))
+                .slice(0, 5);
+
+            if (featuredMovies.length === 0) {
+                renderHeroFallback('Check back soon for upcoming theatrical releases.', false);
+                return;
             }
-        }
 
-        // Live Auto-Suggest Search Logic
-        function setupLiveSearch() {
-            const searchInput = document.getElementById('nav-search-input');
-            const suggestionsBox = document.getElementById('search-suggestions');
-            const searchForm = document.getElementById('nav-search-form');
-            if (!searchInput || !suggestionsBox) return;
+            track.innerHTML = featuredMovies.map((m, idx) => {
+                const poster = CineHub.safeUrl(m.poster_url, FALLBACK_POSTER);
+                const title = CineHub.escapeHtml(m.title || 'Featured Movie');
+                const genre = CineHub.escapeHtml(m.genre || 'Feature Film');
+                const duration = CineHub.escapeHtml(m.duration || '');
+                const rating = m.rating != null ? Number(m.rating).toFixed(1) : 'N/A';
+                const desc = CineHub.escapeHtml(m.description || 'Experience it live in IMAX, 4DX, and Dolby Atmos at CineHub.');
+                const hasTrailer = Boolean(CineHub.toYouTubeEmbed(m.trailer_url));
 
-            let catalog = [];
-            fetch('/api/movies')
-                .then(r => r.json())
-                .then(data => catalog = data)
-                .catch(() => {});
+                return `
+                    <article class="min-w-full relative h-[300px] sm:h-[340px] md:h-[400px] flex items-center overflow-hidden bg-slate-950"
+                             aria-label="Featured slide ${idx + 1}: ${title}">
+                        <!-- Blurred Ambient Backdrop -->
+                        <img src="${poster}" alt="" aria-hidden="true"
+                             class="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45"
+                             onerror="this.onerror=null; this.src='${FALLBACK_POSTER}';">
+                        <div class="absolute inset-0 bg-gradient-to-r from-[#030712] via-[#030712]/85 to-[#030712]/35"></div>
+                        <div class="absolute inset-0 bg-gradient-to-t from-[#030712] via-transparent to-transparent"></div>
 
-            searchInput.addEventListener('input', (e) => {
-                const query = e.target.value.trim().toLowerCase();
-                if (!query) {
-                    suggestionsBox.classList.add('hidden');
-                    return;
-                }
+                        <div class="relative z-20 w-full flex items-center justify-between gap-6 px-6 sm:px-14 md:px-16">
+                            <div class="max-w-2xl space-y-3 sm:space-y-4">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-md bg-rose-600 text-white font-black text-[10px] tracking-wider uppercase">Featured Release</span>
+                                    <span class="px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 font-black text-[10px] inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-star text-[9px]" aria-hidden="true"></i>${rating}/10
+                                    </span>
+                                    ${duration ? `<span class="text-xs text-slate-300 font-semibold hidden sm:inline"><i class="fa-regular fa-clock mr-1 text-slate-400" aria-hidden="true"></i>${duration}</span>` : ''}
+                                </div>
 
-                const matches = catalog.filter(m => 
-                    m.title.toLowerCase().includes(query) || (m.genre && m.genre.toLowerCase().includes(query))
-                ).slice(0, 5);
+                                <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight line-clamp-2">
+                                    <a href="/movie/${m.movie_id}" class="hover:text-rose-400 transition">${title}</a>
+                                </h1>
 
-                if (matches.length === 0) {
-                    suggestionsBox.innerHTML = `
-                        <div class="p-3 text-xs text-slate-400 text-center">
-                            Press <span class="text-white font-bold">Enter</span> to search for "${CineHub.escapeHtml(query)}"
-                        </div>
-                    `;
-                } else {
-                    suggestionsBox.innerHTML = matches.map(m => `
-                        <a href="/movie/${m.movie_id}" class="flex items-center gap-3 p-2.5 hover:bg-slate-900 transition text-left group">
-                            <img src="${CineHub.escapeHtml(m.poster_url)}" class="w-8 h-12 object-cover rounded-md shrink-0 bg-slate-900" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';">
-                            <div class="overflow-hidden flex-1">
-                                <p class="text-xs font-bold text-white group-hover:text-rose-400 transition truncate">${CineHub.escapeHtml(m.title)}</p>
-                                <p class="text-[10px] text-slate-400 truncate">${CineHub.escapeHtml(m.genre || 'Cinema')} • ★ ${m.rating}</p>
+                                <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-rose-300">${genre}</p>
+                                <p class="text-xs sm:text-sm text-slate-300 max-w-xl line-clamp-2 leading-relaxed">${desc}</p>
+
+                                <div class="flex flex-wrap items-center gap-3 pt-1">
+                                    <a href="/pick-showtime?movie_id=${m.movie_id}"
+                                       class="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl shadow-xl shadow-rose-950/50 transition inline-flex items-center gap-2">
+                                        <i class="fa-solid fa-ticket text-xs" aria-hidden="true"></i>
+                                        <span>Book Now</span>
+                                    </a>
+                                    <button type="button" data-trailer-idx="${idx}"
+                                            class="hero-trailer-btn bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-xs sm:text-sm px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl backdrop-blur-md transition inline-flex items-center gap-2 cursor-pointer">
+                                        <i class="fa-solid ${hasTrailer ? 'fa-play' : 'fa-circle-info'} text-xs" aria-hidden="true"></i>
+                                        <span>${hasTrailer ? 'Watch Trailer' : 'Details'}</span>
+                                    </button>
+                                </div>
                             </div>
-                        </a>
-                    `).join('') + `
-                        <a href="/search?q=${encodeURIComponent(query)}" class="block p-2 text-center text-[11px] font-bold text-rose-500 hover:bg-slate-900 transition border-t border-slate-800/80">
-                            See all results for "${CineHub.escapeHtml(query)}" →
-                        </a>
-                    `;
-                }
-                suggestionsBox.classList.remove('hidden');
+
+                            <!-- Crisp Foreground Poster on Tablet/Desktop -->
+                            <a href="/movie/${m.movie_id}" class="hidden md:block shrink-0 group/poster" aria-label="View ${title} details">
+                                <img src="${poster}" alt="${title} poster"
+                                     class="w-44 lg:w-52 aspect-[2/3] object-cover rounded-2xl border border-white/15 shadow-2xl group-hover/poster:scale-[1.03] transition duration-300"
+                                     onerror="this.onerror=null; this.src='${FALLBACK_POSTER}';">
+                            </a>
+                        </div>
+                    </article>`;
+            }).join('');
+
+            track.querySelectorAll('.hero-trailer-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const m = featuredMovies[Number(btn.dataset.trailerIdx)];
+                    if (!m) return;
+                    if (CineHub.toYouTubeEmbed(m.trailer_url)) {
+                        CineHub.openTrailerModal(m.trailer_url, m.title);
+                    } else {
+                        window.location.href = `/movie/${m.movie_id}`;
+                    }
+                });
             });
 
-            // Close on outside click
-            document.addEventListener('click', (e) => {
-                if (!searchForm.contains(e.target)) {
-                    suggestionsBox.classList.add('hidden');
-                }
-            });
+            skel.classList.add('hidden');
+            track.classList.remove('hidden');
+
+            if (featuredMovies.length > 1) {
+                prevBtn.classList.remove('hidden');
+                prevBtn.classList.add('flex');
+                nextBtn.classList.remove('hidden');
+                nextBtn.classList.add('flex');
+                dotsEl.classList.remove('hidden');
+                dotsEl.classList.add('flex');
+                dotsEl.innerHTML = featuredMovies.map((m, idx) =>
+                    `<button type="button" onclick="goToHeroSlide(${idx})" role="tab" aria-label="Go to slide ${idx + 1}: ${CineHub.escapeHtml(m.title)}" aria-selected="${idx === 0}"
+                        class="hero-dot h-1.5 rounded-full transition-all duration-300 cursor-pointer ${idx === 0 ? 'w-6 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'}"></button>`
+                ).join('');
+                startHeroAutoplay();
+            }
+
+            currentHeroSlide = 0;
+            updateHeroCarousel();
         }
-
-        // BookMyShow Wide Hero Billboard Carousel Controller
-        let currentHeroSlide = 0;
-        const totalHeroSlides = 4;
-        let heroAutoplayTimer = null;
 
         function updateHeroCarousel() {
             const track = document.getElementById('hero-slides-track');
-            if (track) {
-                track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
-            }
-            const dots = document.querySelectorAll('.hero-dot');
-            dots.forEach((dot, idx) => {
-                if (idx === currentHeroSlide) {
-                    dot.className = 'hero-dot h-1.5 rounded-full transition-all duration-300 w-6 bg-white';
-                } else {
-                    dot.className = 'hero-dot h-1.5 rounded-full transition-all duration-300 w-1.5 bg-white/40 hover:bg-white/70';
-                }
+            if (track) track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
+            document.querySelectorAll('.hero-dot').forEach((dot, idx) => {
+                const active = idx === currentHeroSlide;
+                dot.setAttribute('aria-selected', String(active));
+                dot.className = `hero-dot h-1.5 rounded-full transition-all duration-300 cursor-pointer ${active ? 'w-6 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'}`;
             });
         }
 
-        function changeHeroSlide(direction) {
-            currentHeroSlide = (currentHeroSlide + direction + totalHeroSlides) % totalHeroSlides;
+        function changeHeroSlide(dir) {
+            if (featuredMovies.length <= 1) return;
+            currentHeroSlide = (currentHeroSlide + dir + featuredMovies.length) % featuredMovies.length;
             updateHeroCarousel();
             resetHeroAutoplay();
         }
 
-        function goToHeroSlide(index) {
-            currentHeroSlide = index;
+        function goToHeroSlide(idx) {
+            currentHeroSlide = idx;
             updateHeroCarousel();
             resetHeroAutoplay();
         }
@@ -422,9 +349,11 @@
         function startHeroAutoplay() {
             if (heroAutoplayTimer) clearInterval(heroAutoplayTimer);
             heroAutoplayTimer = setInterval(() => {
-                currentHeroSlide = (currentHeroSlide + 1) % totalHeroSlides;
-                updateHeroCarousel();
-            }, 4500);
+                if (featuredMovies.length > 1) {
+                    currentHeroSlide = (currentHeroSlide + 1) % featuredMovies.length;
+                    updateHeroCarousel();
+                }
+            }, 5500);
         }
 
         function resetHeroAutoplay() {
@@ -432,49 +361,136 @@
             startHeroAutoplay();
         }
 
-        function setupHeroCarousel() {
+        function setupHeroInteractions() {
             const wrapper = document.getElementById('hero-carousel-wrapper');
             if (!wrapper) return;
+            wrapper.addEventListener('mouseenter', () => { if (heroAutoplayTimer) clearInterval(heroAutoplayTimer); });
+            wrapper.addEventListener('mouseleave', () => { if (featuredMovies.length > 1) startHeroAutoplay(); });
 
-            // Pause on hover, resume on mouse leave
-            wrapper.addEventListener('mouseenter', () => {
-                if (heroAutoplayTimer) clearInterval(heroAutoplayTimer);
-            });
-            wrapper.addEventListener('mouseleave', () => {
-                startHeroAutoplay();
-            });
-
-            // Touch swipe support for mobile
             let touchStartX = 0;
-            wrapper.addEventListener('touchstart', (e) => {
-                touchStartX = e.changedTouches[0].screenX;
-            }, { passive: true });
-
+            wrapper.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
             wrapper.addEventListener('touchend', (e) => {
-                const touchEndX = e.changedTouches[0].screenX;
-                const diff = touchStartX - touchEndX;
-                if (Math.abs(diff) > 40) {
-                    if (diff > 0) changeHeroSlide(1); // Swiped left -> next slide
-                    else changeHeroSlide(-1);         // Swiped right -> prev slide
-                }
+                const diff = touchStartX - e.changedTouches[0].screenX;
+                if (Math.abs(diff) > 40) changeHeroSlide(diff > 0 ? 1 : -1);
             }, { passive: true });
 
-            // Keyboard navigation when user is not typing in an input
             document.addEventListener('keydown', (e) => {
-                if (['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) return;
+                const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+                if (['input', 'textarea', 'select'].includes(tag)) return;
+                if (document.getElementById('cinehub-trailer-modal')) return;
                 if (e.key === 'ArrowLeft') changeHeroSlide(-1);
                 if (e.key === 'ArrowRight') changeHeroSlide(1);
             });
-
-            startHeroAutoplay();
         }
 
-        window.onload = () => {
+        function renderMovieGrid(movies) {
+            const grid = document.getElementById('movie-grid');
+            if (!movies || movies.length === 0) {
+                grid.innerHTML = `
+                    <div class="w-full cine-card rounded-3xl p-10 text-center space-y-2">
+                        <i class="fa-solid fa-film text-3xl text-slate-600" aria-hidden="true"></i>
+                        <p class="text-sm font-bold text-white">No Movies Currently Showing</p>
+                        <p class="text-xs text-slate-400">New releases will appear here once synced.</p>
+                    </div>`;
+                return;
+            }
+
+            grid.innerHTML = movies.map(m => {
+                const poster = CineHub.safeUrl(m.poster_url, FALLBACK_POSTER);
+                const title = CineHub.escapeHtml(m.title);
+                const genre = CineHub.escapeHtml(m.genre || 'Feature Film');
+                const dur = CineHub.escapeHtml(m.duration || '');
+                const rating = m.rating != null ? Number(m.rating).toFixed(1) : 'N/A';
+
+                return `
+                    <article class="shrink-0 w-40 sm:w-52 md:w-56 group flex flex-col">
+                        <a href="/movie/${m.movie_id}" class="block relative overflow-hidden aspect-[2/3] rounded-2xl border border-slate-800 shadow-xl bg-slate-900 group-hover:border-rose-500/40 transition">
+                            <img src="${poster}" alt="${title} poster"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                 onerror="this.onerror=null; this.src='${FALLBACK_POSTER}';">
+                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-3 pt-7 pb-2.5 flex items-center justify-between text-xs font-bold">
+                                <span class="inline-flex items-center gap-1 text-white">
+                                    <i class="fa-solid fa-star text-rose-500 text-[10px]" aria-hidden="true"></i>${rating}/10
+                                </span>
+                                <span class="text-[10px] text-slate-300 font-medium">${dur}</span>
+                            </div>
+                        </a>
+                        <div class="pt-2.5 px-0.5 space-y-1 flex-1 flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-bold text-sm sm:text-base text-white group-hover:text-rose-400 transition truncate">
+                                    <a href="/movie/${m.movie_id}">${title}</a>
+                                </h3>
+                                <p class="text-[11px] sm:text-xs text-slate-400 font-medium truncate">${genre}</p>
+                            </div>
+                        </div>
+                    </article>`;
+            }).join('');
+        }
+
+        async function loadCatalog() {
+            try {
+                const movies = await CineHub.api('/api/movies');
+                catalogMovies = Array.isArray(movies) ? movies : [];
+                renderHeroCarousel(catalogMovies);
+                renderMovieGrid(catalogMovies);
+            } catch (err) {
+                console.error('Error loading movies:', err);
+                renderHeroFallback(err.message || 'Unable to load movies right now.', true);
+                document.getElementById('movie-grid').innerHTML = `
+                    <div class="w-full bg-rose-950/30 border border-rose-500/30 rounded-3xl p-8 text-center space-y-3">
+                        <p class="text-sm font-bold text-rose-300">Failed to load movies catalog</p>
+                        <button type="button" onclick="loadCatalog()" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">Try Again</button>
+                    </div>`;
+            }
+        }
+
+        function setupLiveSearch() {
+            const searchInput = document.getElementById('nav-search-input');
+            const suggestionsBox = document.getElementById('search-suggestions');
+            const searchForm = document.getElementById('nav-search-form');
+            if (!searchInput || !suggestionsBox) return;
+
+            searchInput.addEventListener('input', (e) => {
+                const query = e.target.value.trim().toLowerCase();
+                if (!query) { suggestionsBox.classList.add('hidden'); return; }
+
+                const matches = catalogMovies.filter(m =>
+                    (m.title || '').toLowerCase().includes(query) || (m.genre || '').toLowerCase().includes(query)
+                ).slice(0, 5);
+
+                if (matches.length === 0) {
+                    suggestionsBox.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">Press <span class="text-white font-bold">Enter</span> to search "${CineHub.escapeHtml(query)}"</div>`;
+                } else {
+                    suggestionsBox.innerHTML = matches.map(m => `
+                        <a href="/movie/${m.movie_id}" role="option" class="flex items-center gap-3 p-2.5 hover:bg-slate-900 transition text-left group">
+                            <img src="${CineHub.safeUrl(m.poster_url, FALLBACK_POSTER)}" alt="" class="w-8 h-12 object-cover rounded-md shrink-0 bg-slate-900"
+                                 onerror="this.onerror=null; this.src='${FALLBACK_POSTER}';">
+                            <div class="overflow-hidden flex-1">
+                                <p class="text-xs font-bold text-white group-hover:text-rose-400 transition truncate">${CineHub.escapeHtml(m.title)}</p>
+                                <p class="text-[10px] text-slate-400 truncate">${CineHub.escapeHtml(m.genre || 'Cinema')} • ★ ${m.rating ?? 'N/A'}</p>
+                            </div>
+                        </a>`).join('') + `
+                        <a href="/search?q=${encodeURIComponent(query)}" class="block p-2.5 text-center text-[11px] font-bold text-rose-400 hover:bg-slate-900 transition border-t border-slate-800/80">
+                            See all results for "${CineHub.escapeHtml(query)}" →
+                        </a>`;
+                }
+                suggestionsBox.classList.remove('hidden');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!searchForm.contains(e.target)) suggestionsBox.classList.add('hidden');
+            });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') suggestionsBox.classList.add('hidden');
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
             CineHub.hydrateAuthNav();
-            setupHeroCarousel();
-            loadMovies();
+            setupHeroInteractions();
             setupLiveSearch();
-        };
+            loadCatalog();
+        });
     </script>
 </body>
 </html>

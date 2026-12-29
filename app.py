@@ -584,6 +584,71 @@ def init_all_dbs() -> None:
             ('FREE TICKET', 'Complimentary pass valid on standard shows.',    3000, 'FREE_TICKET', 350.0, 'PLATINUM'),
         ])
 
+    # Seed multi-city cinemas idempotently (preserves all existing Mumbai rows)
+    extra_city_cinemas = [
+        # Delhi
+        ("PVR Director's Cut", 'Delhi', 'Vasant Kunj', 28.5403, 77.1558, 'Ambience Mall, Nelson Mandela Marg, Vasant Kunj, New Delhi', 4.9, 2.3, '["IMAX","Dolby Atmos","4DX","3D"]', '["Premium Seating","Recliner Seats","Dolby Atmos","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 350, '✦ LUXURY LOUNGE', 9, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700'),
+        ('INOX Insignia Epicuria', 'Delhi', 'Nehru Place', 28.5504, 77.2512, 'Epicuria Mall, Nehru Place Metro, New Delhi', 4.8, 3.8, '["Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Dolby Atmos","Parking","Food Court"]', 1, 1, 300, '🏆 TOP RATED', 6, 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=700'),
+        ('Cinepolis DLF Avenue', 'Delhi', 'Saket', 28.5284, 77.2169, 'DLF Avenue Mall, Press Enclave Rd, Saket, New Delhi', 4.7, 4.9, '["IMAX","4DX","Dolby Atmos","3D","2D"]', '["Premium Seating","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 240, '🔥 MOST POPULAR', 8, 'https://images.unsplash.com/photo-1595769816263-9b910be24d5f?w=700'),
+        ('PVR Priya IMAX', 'Delhi', 'Vasant Vihar', 28.5579, 77.1636, 'Basant Lok Community Centre, Vasant Vihar, New Delhi', 4.6, 5.6, '["IMAX","Dolby Atmos","2D"]', '["Premium Seating","Food Court","Wheelchair Accessible"]', 1, 1, 220, '✦ ICONIC IMAX', 4, 'https://images.unsplash.com/photo-1524712245354-2c4e5e7121c0?w=700'),
+        # Pune
+        ('Cinepolis Seasons Mall', 'Pune', 'Magarpatta', 18.5196, 73.9314, 'Seasons Mall, Magarpatta City, Hadapsar, Pune', 4.7, 2.5, '["IMAX","4DX","Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 240, '🔥 MOST POPULAR', 12, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700'),
+        ('PVR Pavilion Mall', 'Pune', 'Shivajinagar', 18.5332, 73.8297, 'The Pavilion Mall, Senapati Bapat Rd, Pune', 4.8, 3.2, '["Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Dolby Atmos","Parking","Food Court"]', 1, 1, 280, '🏆 TOP RATED', 6, 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=700'),
+        ('INOX Bund Garden', 'Pune', 'Bund Garden', 18.5382, 73.8768, 'Bund Garden Road, Sangamvadi, Pune', 4.5, 4.4, '["3D","2D","Dolby Atmos"]', '["Parking","Food Court","Wheelchair Accessible"]', 0, 1, 190, 'VALUE PICK', 5, 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=700'),
+        # Bengaluru
+        ('PVR IMAX Orion Mall', 'Bengaluru', 'Rajajinagar', 13.0110, 77.5549, 'Orion Mall, Brigade Gateway, Rajajinagar, Bengaluru', 4.9, 2.1, '["IMAX","4DX","Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Dolby Atmos","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 300, '✦ PREMIUM IMAX', 11, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700'),
+        ('INOX Megaplex Mall of Asia', 'Bengaluru', 'Hebbal', 13.0706, 77.5906, 'Phoenix Mall of Asia, Bellary Rd, Hebbal, Bengaluru', 4.8, 4.5, '["IMAX","Dolby Atmos","4DX","3D"]', '["Premium Seating","Recliner Seats","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 280, '🏆 TOP RATED', 14, 'https://images.unsplash.com/photo-1595769816263-9b910be24d5f?w=700'),
+        ('Cinepolis Nexus Shantiniketan', 'Bengaluru', 'Whitefield', 12.9896, 77.7282, 'Nexus Shantiniketan Mall, Whitefield, Bengaluru', 4.6, 6.2, '["Dolby Atmos","3D","2D"]', '["Premium Seating","Parking","Food Court"]', 1, 1, 210, '🔥 MOST POPULAR', 6, 'https://images.unsplash.com/photo-1524712245354-2c4e5e7121c0?w=700'),
+        # Hyderabad
+        ('AMB Cinemas Gachibowli', 'Hyderabad', 'Gachibowli', 17.4582, 78.3638, 'Sarath City Capital Mall, Kondapur, Gachibowli, Hyderabad', 4.9, 2.0, '["Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Dolby Atmos","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 250, '🏆 TOP RATED', 7, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700'),
+        ('Prasads Multiplex IMAX', 'Hyderabad', 'Necklace Road', 17.4126, 78.4659, 'NTR Gardens, Necklace Road, Hyderabad', 4.7, 3.6, '["IMAX","Dolby Atmos","3D","2D"]', '["Parking","Food Court","Wheelchair Accessible"]', 1, 1, 200, '✦ ICONIC SCREEN', 6, 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=700'),
+        ('PVR Next Galleria', 'Hyderabad', 'Panjagutta', 17.4275, 78.4508, 'Next Galleria Mall, Panjagutta, Hyderabad', 4.6, 4.8, '["4DX","Dolby Atmos","3D","2D"]', '["Premium Seating","Parking","Food Court"]', 1, 1, 220, '🔥 MOST POPULAR', 8, 'https://images.unsplash.com/photo-1595769816263-9b910be24d5f?w=700'),
+        # Chennai
+        ('Sathyam Cinemas', 'Chennai', 'Royapettah', 13.0554, 80.2584, '8 Thiruvika Rd, Royapettah, Chennai', 4.9, 1.9, '["Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Dolby Atmos","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 190, '🏆 LEGENDARY', 6, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700'),
+        ('Palazzo Nexus Vijaya', 'Chennai', 'Vadapalani', 13.0507, 80.2102, 'Nexus Vijaya Mall, Arcot Rd, Vadapalani, Chennai', 4.8, 3.7, '["IMAX","Dolby Atmos","3D","2D"]', '["Premium Seating","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 240, '✦ IMAX EXPERIENCE', 9, 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=700'),
+        ('PVR Grand Galada', 'Chennai', 'Pallavaram', 12.9675, 80.1492, 'Grand Galada Centre Mall, GST Rd, Pallavaram, Chennai', 4.5, 6.0, '["Dolby Atmos","2D","3D"]', '["Parking","Food Court"]', 0, 1, 160, 'VALUE PICK', 5, 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=700'),
+        # Kolkata
+        ('INOX South City Mall', 'Kolkata', 'Jadavpur', 22.5015, 88.3614, 'South City Mall, Prince Anwar Shah Rd, Kolkata', 4.8, 2.4, '["IMAX","Dolby Atmos","3D","2D"]', '["Premium Seating","Recliner Seats","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 250, '🏆 TOP RATED', 6, 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700'),
+        ('PVR Mani Square', 'Kolkata', 'Kankurgachi', 22.5771, 88.4017, 'Mani Square Mall, EM Bypass, Kankurgachi, Kolkata', 4.6, 3.9, '["4DX","Dolby Atmos","3D","2D"]', '["Premium Seating","Parking","Food Court"]', 1, 1, 220, '🔥 MOST POPULAR', 4, 'https://images.unsplash.com/photo-1595769816263-9b910be24d5f?w=700'),
+        ('Cinepolis Acropolis', 'Kolkata', 'Kasba', 22.5150, 88.3935, 'Acropolis Mall, Rajdanga Main Rd, Kasba, Kolkata', 4.5, 4.7, '["Dolby Atmos","3D","2D"]', '["Parking","Food Court","Wheelchair Accessible"]', 0, 1, 180, 'VALUE PICK', 4, 'https://images.unsplash.com/photo-1524712245354-2c4e5e7121c0?w=700'),
+        # Thane
+        ('INOX Korum Mall', 'Thane', 'Eastern Express Hwy', 19.2059, 72.9652, 'Korum Mall, Mangal Pandey Rd, Thane West', 4.7, 2.1, '["Dolby Atmos","4DX","3D","2D"]', '["Premium Seating","Recliner Seats","Parking","Food Court","Wheelchair Accessible"]', 1, 1, 230, '🔥 MOST POPULAR', 6, 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=700'),
+        ('PVR R Mall Thane', 'Thane', 'Ghodbunder Rd', 19.2392, 72.9765, 'R Mall, Ghodbunder Road, Thane West', 4.6, 3.5, '["Dolby Atmos","3D","2D"]', '["Premium Seating","Parking","Food Court"]', 1, 1, 210, '✦ COMFORT LUXE', 5, 'https://images.unsplash.com/photo-1524712245354-2c4e5e7121c0?w=700'),
+    ]
+
+    active_movies_for_seed = conn.execute(
+        "SELECT movie_id FROM movies WHERE COALESCE(status, 'NOW_SHOWING') = 'NOW_SHOWING' ORDER BY rating DESC LIMIT 5"
+    ).fetchall()
+    slot_templates = [
+        ('10:30 AM', '10:30', 'Dolby Atmos', 280.0),
+        ('01:45 PM', '13:45', 'IMAX 3D', 380.0),
+        ('05:30 PM', '17:30', '4DX 3D', 420.0),
+        ('09:00 PM', '21:00', 'Dolby Atmos', 340.0),
+    ]
+    today_dt = date.today()
+    for c_row in extra_city_cinemas:
+        c_name, c_city = c_row[0], c_row[1]
+        exists = conn.execute(
+            'SELECT cinema_id FROM cinemas WHERE LOWER(cinema_name) = LOWER(?) AND LOWER(city) = LOWER(?)',
+            (c_name, c_city)
+        ).fetchone()
+        if exists:
+            continue
+        cur = conn.execute('''
+            INSERT INTO cinemas (cinema_name, city, area, latitude, longitude, address, rating, distance_km, formats, facilities, premium_seating, parking, starting_price, badge, screens_count, image_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', c_row)
+        new_cid = cur.lastrowid
+        # Seed bookable active showtimes for the next 3 days
+        for d_off in range(3):
+            s_date = (today_dt + timedelta(days=d_off)).isoformat()
+            for m_idx, m_row in enumerate(active_movies_for_seed):
+                s_time, s_24, s_type, s_price = slot_templates[(m_idx + d_off) % len(slot_templates)]
+                conn.execute('''
+                    INSERT INTO showtimes (cinema_id, movie_id, theater_name, show_date, show_time, show_time_24, screen_type, price, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+                ''', (new_cid, m_row['movie_id'], c_name, s_date, s_time, s_24, s_type, s_price))
+
     # Ensure at least one admin user exists (uses env ADMIN_DEFAULT_PASSWORD or 'admin123')
     admin_exists = conn.execute("SELECT 1 FROM users WHERE LOWER(role) = 'admin' LIMIT 1").fetchone()
     if not admin_exists:
@@ -1132,8 +1197,15 @@ def auth_me():
 # ---------------------------------------------------------------------------
 @app.route('/api/cinemas', methods=['GET'])
 def get_cinemas():
+    city = request.args.get('city', '').strip()
     conn = get_db_connection()
-    cinemas = conn.execute('SELECT * FROM cinemas').fetchall()
+    if city:
+        cinemas = conn.execute(
+            'SELECT * FROM cinemas WHERE LOWER(city) = LOWER(?) OR LOWER(area) LIKE LOWER(?) ORDER BY distance_km ASC',
+            (city, f'%{city}%')
+        ).fetchall()
+    else:
+        cinemas = conn.execute('SELECT * FROM cinemas ORDER BY city, distance_km ASC').fetchall()
     conn.close()
     result = []
     for c in cinemas:
@@ -1145,6 +1217,34 @@ def get_cinemas():
             item['formats'] = ['2D', '3D']
             item['facilities'] = ['Standard']
         result.append(item)
+    return jsonify(result)
+
+
+@app.route('/api/cities', methods=['GET'])
+def get_cities():
+    conn = get_db_connection()
+    rows = conn.execute('''
+        SELECT city, COUNT(*) as cinema_count, AVG(latitude) as lat, AVG(longitude) as lng
+        FROM cinemas
+        GROUP BY city
+        ORDER BY cinema_count DESC, city ASC
+    ''').fetchall()
+    # Include Thane area cinemas count accurately when Cinepolis Thane West is stored under Mumbai
+    thane_area_extra = conn.execute(
+        "SELECT COUNT(*) FROM cinemas WHERE LOWER(city) != 'thane' AND LOWER(area) LIKE '%thane%'"
+    ).fetchone()[0]
+    conn.close()
+    result = []
+    for r in rows:
+        cnt = int(r['cinema_count'])
+        if r['city'].lower() == 'thane':
+            cnt += int(thane_area_extra or 0)
+        result.append({
+            'city': r['city'],
+            'cinema_count': cnt,
+            'lat': round(float(r['lat']), 4),
+            'lng': round(float(r['lng']), 4),
+        })
     return jsonify(result)
 
 
@@ -2665,6 +2765,14 @@ def handle_500(err):
     if request.path.startswith('/api/'):
         return jsonify({'error': 'Internal server error.'}), 500
     return err
+
+
+@app.after_request
+def add_no_cache_for_dynamic_responses(response):
+    if request.path.startswith('/api/cinemas') or request.path.startswith('/api/cities') or request.path in ('/cinema-explorer', '/cinemas'):
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+    return response
 
 
 if __name__ == '__main__':

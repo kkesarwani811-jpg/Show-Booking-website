@@ -7,26 +7,34 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app_common.js') }}"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #030712; color: #f8fafc; }
         .glass-card { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body data-active-nav="bookings" class="min-h-screen flex flex-col bg-[#030712] text-slate-100">
 
     <!-- Header -->
-    <header class="bg-[#030712]/80 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-50 px-6 py-4">
-        <div class="flex items-center justify-between max-w-[1200px] mx-auto gap-4">
-            <a href="/" class="text-2xl font-black tracking-tight text-white flex items-center gap-1">
-                <span class="text-rose-600">CINE</span>HUB
-            </a>
-            <div class="flex items-center gap-4">
-                <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition hidden sm:flex items-center gap-1.5">
-                    <i class="fa-solid fa-arrow-left"></i> Movies
+    <header class="bg-[#030712]/85 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-40 px-4 sm:px-6 py-3.5">
+        <div class="flex items-center justify-between max-w-7xl mx-auto gap-4">
+            <div class="flex items-center gap-6 lg:gap-8">
+                <a href="/" class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1" aria-label="CineHub Home">
+                    <span class="text-rose-600">CINE</span>HUB
                 </a>
-                <a href="/rewards" class="text-xs font-bold text-amber-400 hover:text-amber-300 transition hidden sm:inline">Rewards</a>
-                <div id="auth-nav-slot"></div>
+                <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400" aria-label="Primary navigation">
+                    <a href="/" class="hover:text-white transition">Movies</a>
+                    <a href="/cinema-explorer" class="text-rose-400 hover:text-rose-300 transition">Cinemas</a>
+                    <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                    <a href="/booking-history" class="text-white" aria-current="page">My Bookings</a>
+                </nav>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <div id="auth-nav-slot" class="hidden md:block"></div>
+                <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
+                        class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
+                </button>
             </div>
         </div>
     </header>
@@ -126,7 +134,14 @@
         }
 
         async function cancelBooking(bookingId) {
-            if (!confirm(`Cancel booking CP-${bookingId}? Your seats will be released.`)) return;
+            const ok = await CineHub.confirmModal({
+                title: `Cancel Booking CP-${bookingId}?`,
+                message: 'Cancelling will release your reserved seats immediately and invalidate the QR pass.',
+                confirmText: 'Yes, Cancel Booking',
+                cancelText: 'Keep Ticket',
+                variant: 'danger',
+            });
+            if (!ok) return;
             try {
                 await CineHub.api(`/api/bookings/${bookingId}/cancel`, { method: 'POST' });
                 CineHub.toast(`Booking CP-${bookingId} cancelled.`, 'success');

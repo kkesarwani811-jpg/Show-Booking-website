@@ -1,51 +1,95 @@
+/* CineHub Shared Design System — layered cleanly with Tailwind CSS */
+:root {
+    --cine-bg: #030712;
+    --cine-surface: rgba(15, 23, 42, 0.72);
+    --cine-border: rgba(51, 65, 85, 0.7);
+    --cine-accent: #e11d48;
+    --cine-accent-hover: #f43f5e;
+    --cine-gold: #f59e0b;
+    --cine-text: #f8fafc;
+    --cine-muted: #94a3b8;
+}
+
+html {
+    scroll-behavior: smooth;
+    background-color: var(--cine-bg);
+}
+
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: #0f172a;
-    color: #f8fafc;
-    margin: 0;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--cine-bg);
+    color: var(--cine-text);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
 }
 
-.navbar {
-    background-color: #1e293b;
-    padding: 1rem 2rem;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+/* Accessible visible keyboard focus indicator */
+:focus-visible {
+    outline: 2px solid #f43f5e;
+    outline-offset: 2px;
 }
 
-.container {
-    padding: 2rem;
+/* Scrollbar utility */
+.scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
 }
 
-.movie-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 1.5rem;
+/* Shared glass surface */
+.cine-card {
+    background: var(--cine-surface);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.movie-card {
-    background: #1e293b;
-    border-radius: 8px;
-    overflow: hidden;
-    cursor: pointer;
-    transition: transform 0.2s ease;
+/* Subtle dark cinematic shimmer skeleton */
+@keyframes cineShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+.cine-skeleton {
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 25%, rgba(30, 41, 59, 0.85) 50%, rgba(15, 23, 42, 0.9) 75%);
+    background-size: 200% 100%;
+    animation: cineShimmer 1.6s ease-in-out infinite;
 }
 
-.movie-card:hover {
-    transform: translateY(-5px);
+/* Modal & drawer entrance animations */
+@keyframes cineModalIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cineBackdropIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+.cine-modal-backdrop {
+    animation: cineBackdropIn 0.18s ease-out;
+}
+.cine-modal-panel {
+    animation: cineModalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.movie-card img {
-    width: 100%;
-    height: 280px;
-    object-fit: cover;
+/* Prevent fixed mobile bottom nav from overlapping page content */
+@media (max-width: 767px) {
+    body.has-mobile-nav {
+        padding-bottom: 4.75rem;
+    }
 }
 
-.movie-card h3 {
-    margin: 0.5rem 1rem 0.2rem;
-    font-size: 1.1rem;
+/* Keep safe area spacing on notched phones */
+.cine-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.movie-card p {
-    margin: 0 1rem 1rem;
-    color: #94a3b8;
-    font-size: 0.9rem;
+/* Print hygiene */
+@media print {
+    .cine-bottom-nav,
+    #cinehub-mobile-drawer,
+    #cinehub-toast-container {
+        display: none !important;
+    }
 }

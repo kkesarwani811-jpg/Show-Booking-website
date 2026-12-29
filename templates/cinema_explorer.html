@@ -6,20 +6,23 @@
     <title>CineHub - Cinema Explorer</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Leaflet Dark Map CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <!-- Anime.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <!-- Shared CineHub Design System & Helpers -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 
     <style>
         /* Cinematic Dark Leaflet Map */
         #map {
             width: 100%;
-            height: 480px;
-            min-height: 480px;
+            height: 100%;
+            min-height: 320px;
             background: #080c14;
             border-radius: 1.5rem;
             z-index: 10;
@@ -79,22 +82,28 @@
             background: rgba(15, 23, 42, 0.95) !important;
         }
 
-        /* Marker Pulses */
+        /* Marker Pulses — NEVER override Leaflet's position: absolute on .leaflet-marker-icon */
         .cinema-marker-icon {
             display: flex;
             align-items: center;
             justify-content: center;
-            position: relative;
+            position: absolute !important;
+            background: transparent;
+            border: none;
         }
         .marker-pulse {
             position: absolute;
+            inset: 0;
             width: 38px;
             height: 38px;
             border-radius: 9999px;
             background: rgba(225, 29, 72, 0.35);
             animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+            pointer-events: none;
         }
         .marker-pin {
+            position: relative;
+            z-index: 2;
             width: 28px;
             height: 28px;
             border-radius: 9999px;
@@ -124,34 +133,45 @@
         }
     </style>
 </head>
-<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-rose-500 selection:text-white">
+<body data-active-nav="cinemas" class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
 
     <!-- Ambient Cinema Glow Background -->
-    <div class="fixed inset-0 pointer-events-none z-0">
+    <div class="fixed inset-0 pointer-events-none z-0" aria-hidden="true">
         <div class="absolute top-10 left-1/4 w-[700px] h-[450px] bg-rose-600/10 blur-[150px] rounded-full"></div>
         <div class="absolute bottom-10 right-1/4 w-[600px] h-[400px] bg-sky-600/5 blur-[140px] rounded-full"></div>
     </div>
 
-    <!-- Header Navigation -->
-    <header class="relative z-30 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between sticky top-0">
-        <div class="flex items-center gap-6">
-            <a href="/" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition group">
-                <i class="fa-solid fa-arrow-left transition-transform group-hover:-translate-x-1"></i>
-                <span>Home</span>
-            </a>
-            <div class="h-4 w-px bg-slate-800"></div>
-            <a href="/" class="text-xl font-black tracking-tight text-white flex items-center gap-1">
-                <span class="text-rose-600">CINE</span>HUB
-            </a>
-        </div>
-
-        <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-300">
-                <i class="fa-solid fa-location-dot text-rose-500"></i>
-                <span id="current-city-label">Mumbai, MH</span>
-                <button onclick="changeLocationPrompt()" class="text-[10px] uppercase text-rose-400 hover:text-rose-300 font-extrabold ml-1">Change</button>
+    <!-- Header Navigation (Shared Design System) -->
+    <header class="relative z-30 border-b border-slate-800/80 bg-[#030712]/85 backdrop-blur-xl px-4 sm:px-6 py-3.5 sticky top-0">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-6 lg:gap-8">
+                <a href="/" class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1 shrink-0" aria-label="CineHub Home">
+                    <span class="text-rose-600">CINE</span>HUB
+                </a>
+                <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400" aria-label="Primary navigation">
+                    <a href="/" class="hover:text-white transition">Movies</a>
+                    <a href="/cinema-explorer" class="text-white flex items-center gap-1.5" aria-current="page">
+                        <i class="fa-solid fa-compass text-rose-500 text-[10px]" aria-hidden="true"></i>
+                        <span>Cinemas</span>
+                    </a>
+                    <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                    <a href="/booking-history" class="hover:text-white transition">My Bookings</a>
+                </nav>
             </div>
-            <a href="/booking-history" class="text-xs font-bold text-slate-400 hover:text-white transition hidden sm:inline-block">Bookings</a>
+
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <button type="button" onclick="openCityModal()" aria-label="Select city"
+                        class="flex items-center gap-2 bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-rose-500/40 px-3 sm:px-3.5 py-2 rounded-full text-xs font-bold text-slate-200 transition cursor-pointer">
+                    <i class="fa-solid fa-location-dot text-rose-500" aria-hidden="true"></i>
+                    <span id="current-city-label" class="max-w-[110px] sm:max-w-none truncate">Mumbai, MH</span>
+                    <i class="fa-solid fa-chevron-down text-[9px] text-slate-400" aria-hidden="true"></i>
+                </button>
+                <div id="auth-nav-slot" class="hidden md:block shrink-0"></div>
+                <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
+                        class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 flex items-center justify-center cursor-pointer shrink-0">
+                    <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -169,7 +189,7 @@
             </div>
             
             <div class="flex items-center gap-3">
-                <span class="text-xs font-bold text-slate-400"><span id="cinema-count-badge" class="text-rose-400 font-extrabold">0</span> cinemas near you</span>
+                <span class="text-xs font-bold text-slate-400"><span id="cinema-count-badge" class="text-rose-400 font-extrabold">0</span> cinemas in <span id="count-city-name">Mumbai</span></span>
                 <button onclick="resetAllFilters()" class="text-xs bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl font-medium transition">
                     <i class="fa-solid fa-rotate-left mr-1 text-[10px]"></i> Reset
                 </button>
@@ -321,14 +341,14 @@
                 <div class="flex items-center justify-between px-2">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-                        <h2 class="text-xs font-black uppercase tracking-wider text-slate-300">Cinematic Live Map</h2>
+                        <h2 class="text-xs font-black uppercase tracking-wider text-slate-300">Cinematic Live Map • <span id="map-city-label" class="text-rose-400">Mumbai</span></h2>
                     </div>
                     <span class="text-[11px] text-slate-500 font-medium">Click markers for details & directions</span>
                 </div>
 
                 <!-- Leaflet Dark Map Container -->
-                <div class="w-full rounded-2xl relative border border-slate-800" style="height:480px;">
-                    <div id="map"></div>
+                <div class="w-full rounded-2xl relative border border-slate-800 h-[340px] sm:h-[440px] lg:h-[480px]">
+                    <div id="map" role="application" aria-label="Interactive map of nearby cinemas"></div>
                 </div>
             </section>
         </div>
@@ -337,8 +357,8 @@
         <section class="space-y-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-800/60">
                 <h3 class="text-lg font-black tracking-tight text-white flex items-center gap-2">
-                    <i class="fa-solid fa-film text-rose-500"></i>
-                    <span>Available Theaters Near You</span>
+                    <i class="fa-solid fa-film text-rose-500" aria-hidden="true"></i>
+                    <span id="available-theaters-heading">Available Theaters in Mumbai</span>
                 </h3>
                 <span class="text-xs text-slate-400 font-medium">Showing active screens</span>
             </div>
@@ -355,13 +375,14 @@
     <!-- NOTE: Do NOT put 'hidden' or 'flex' here — visibility is controlled
          entirely via style.display in JS to avoid Tailwind !important conflicts. -->
     <div id="cinema-detail-modal"
-         class="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md items-center justify-center p-4"
+         role="dialog" aria-modal="true" aria-labelledby="modal-cinema-name"
+         class="fixed inset-0 z-[10050] bg-black/80 backdrop-blur-md items-center justify-center p-4 cine-modal-backdrop"
          style="display:none;"
          onclick="if(event.target===this) closeCinemaModal()">
-        <div class="bg-slate-900/95 border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-6">
+        <div class="cine-modal-panel bg-slate-900/95 border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-6">
             
-            <button onclick="closeCinemaModal()" class="absolute top-6 right-6 w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
-                <i class="fa-solid fa-xmark text-sm"></i>
+            <button type="button" onclick="closeCinemaModal()" aria-label="Close cinema details" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
 
             <!-- Modal Header -->
@@ -415,24 +436,95 @@
         </div>
     </div>
 
+    <!-- Styled City Selection Modal (replaces native prompt()) -->
+    <div id="city-select-modal"
+         role="dialog" aria-modal="true" aria-labelledby="city-modal-title"
+         class="fixed inset-0 z-[10060] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4 cine-modal-backdrop"
+         onclick="if(event.target===this) closeCityModal()">
+        <div class="cine-modal-panel cine-card max-w-md w-full p-6 rounded-3xl border border-slate-700/80 shadow-2xl space-y-5">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-rose-400">Location</span>
+                    <h2 id="city-modal-title" class="text-xl font-black text-white">Select Your City</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Choose a city to center the cinema map and listings.</p>
+                </div>
+                <button type="button" onclick="closeCityModal()" aria-label="Close city selector"
+                        class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer shrink-0">
+                    <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs" aria-hidden="true"></i>
+                <input id="city-search-input" type="text" oninput="renderCityList()" aria-label="Search cities" placeholder="Search city (e.g. Mumbai, Pune, Delhi)..."
+                       class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500 transition">
+            </div>
+
+            <div id="city-options-list" class="grid grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1"></div>
+
+            <div class="flex gap-3 pt-1">
+                <button type="button" onclick="closeCityModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold py-3 rounded-xl text-xs transition cursor-pointer">Cancel</button>
+                <button type="button" onclick="confirmCitySelection()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-3 rounded-xl text-xs transition cursor-pointer shadow-lg">Confirm City</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-slate-950/90 border-t border-slate-900 py-7 px-6 mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+            <span>© 2026 CineHub. All Rights Reserved.</span>
+            <nav class="flex gap-5 font-semibold" aria-label="Footer navigation">
+                <a href="/" class="hover:text-white transition">Movies</a>
+                <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                <a href="/booking-history" class="hover:text-white transition">Bookings</a>
+            </nav>
+        </div>
+    </footer>
+
     <!-- Core Script -->
     <script>
+        const CITY_DIRECTORY = [
+            { name: 'Mumbai',    state: 'MH', lat: 19.0760, lng: 72.8777 },
+            { name: 'Thane',     state: 'MH', lat: 19.2183, lng: 72.9781 },
+            { name: 'Pune',      state: 'MH', lat: 18.5204, lng: 73.8567 },
+            { name: 'Delhi',     state: 'DL', lat: 28.6139, lng: 77.2090 },
+            { name: 'Bengaluru', state: 'KA', lat: 12.9716, lng: 77.5946 },
+            { name: 'Hyderabad', state: 'TS', lat: 17.3850, lng: 78.4867 },
+            { name: 'Chennai',   state: 'TN', lat: 13.0827, lng: 80.2707 },
+            { name: 'Kolkata',   state: 'WB', lat: 22.5726, lng: 88.3639 },
+        ];
+        const FALLBACK_CINEMA_IMG = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=700';
+
         let allCinemas = [];
         let filteredCinemas = [];
         let selectedFormats = new Set();
         let map = null;
         let markersGroup = null;
+        let activeCity = localStorage.getItem('cinehub_city') || 'Mumbai';
+        let pendingCity = activeCity;
+        let cityCounts = {};
 
         async function initPage() {
-            initLeafletMap();
-            await fetchCinemas();
+            CineHub.hydrateAuthNav();
+            const cityObj = CITY_DIRECTORY.find(c => c.name.toLowerCase() === activeCity.toLowerCase()) || CITY_DIRECTORY[0];
+            activeCity = cityObj.name;
+            pendingCity = cityObj.name;
+            document.getElementById('current-city-label').innerText = `${cityObj.name}, ${cityObj.state}`;
+            initLeafletMap(cityObj.lat, cityObj.lng);
+            await Promise.all([fetchCityCounts(), fetchCinemas(activeCity)]);
             applyFilters();
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeCityModal();
+                    closeCinemaModal();
+                }
+            });
         }
 
-        // Initialize Dark Matter CartoDB Leaflet Map
-        function initLeafletMap() {
+        // Initialize Dark Matter OpenStreetMap Leaflet Map
+        function initLeafletMap(lat = 19.0760, lng = 72.8777) {
             map = L.map('map', {
-                center: [19.0760, 72.8777],
+                center: [lat, lng],
                 zoom: 11,
                 zoomControl: true
             });
@@ -462,18 +554,37 @@
             setTimeout(() => map.invalidateSize(), 250);
         }
 
-        async function fetchCinemas() {
+        async function fetchCityCounts() {
             try {
-                const res = await fetch('/api/cinemas');
-                allCinemas = await res.json();
+                const rows = await CineHub.api('/api/cities', { cache: 'no-store' });
+                cityCounts = {};
+                (rows || []).forEach(r => { cityCounts[r.city.toLowerCase()] = r.cinema_count; });
+            } catch (_) {}
+        }
+
+        async function fetchCinemas(city = activeCity) {
+            try {
+                const qs = city ? `?city=${encodeURIComponent(city)}` : '';
+                const data = await CineHub.api(`/api/cinemas${qs}`, { cache: 'no-store' });
+                let rows = Array.isArray(data) ? data : [];
+                // Client-side safety filter in case an older cached API response ignores ?city=
+                if (city) {
+                    const lc = city.trim().toLowerCase();
+                    rows = rows.filter(c =>
+                        String(c.city || '').trim().toLowerCase() === lc ||
+                        String(c.area || '').toLowerCase().includes(lc)
+                    );
+                }
+                allCinemas = rows;
             } catch (err) {
                 console.error("Failed to load cinemas from backend:", err);
                 allCinemas = [];
+                CineHub.toast('Could not load cinemas right now. Please try again.', 'error');
             }
         }
 
         // Filter & Sorting Computation
-        function applyFilters() {
+        function applyFilters(zoomOptions = { zoom: true, animate: false }) {
             const maxDistance = parseFloat(document.getElementById('distance-slider').value);
             const maxPrice = parseFloat(document.getElementById('price-slider').value);
             const sortBy = document.getElementById('sort-select').value;
@@ -509,8 +620,14 @@
             document.getElementById('distance-val-display').innerText = `Within ${maxDistance} km`;
             document.getElementById('price-val-display').innerText = `Up to ₹${maxPrice}`;
             document.getElementById('cinema-count-badge').innerText = filteredCinemas.length;
+            const ccn = document.getElementById('count-city-name');
+            if (ccn) ccn.innerText = activeCity;
+            const ath = document.getElementById('available-theaters-heading');
+            if (ath) ath.innerText = `Available Theaters in ${activeCity}`;
+            const mcl = document.getElementById('map-city-label');
+            if (mcl) mcl.innerText = activeCity;
 
-            renderMapMarkers();
+            renderMapMarkers(zoomOptions);
             renderCinemaCards();
             updateBestMatch();
         }
@@ -532,12 +649,41 @@
             applyFilters();
         }
 
+        function focusCityOnMap(cityObj = null, animate = true) {
+            if (!map) return;
+            map.stop();
+            map.invalidateSize(true);
+
+            const coords = filteredCinemas
+                .map(c => [Number(c.latitude), Number(c.longitude)])
+                .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+
+            const runZoom = () => {
+                if (coords.length === 1) {
+                    if (animate) map.flyTo(coords[0], 13, { duration: 0.9 });
+                    else map.setView(coords[0], 13, { animate: false });
+                } else if (coords.length > 1) {
+                    const bounds = L.latLngBounds(coords);
+                    if (animate) map.flyToBounds(bounds, { padding: [55, 55], maxZoom: 13, duration: 0.9 });
+                    else map.fitBounds(bounds, { padding: [55, 55], maxZoom: 13, animate: false });
+                } else if (cityObj) {
+                    if (animate) map.flyTo([cityObj.lat, cityObj.lng], 12, { duration: 0.9 });
+                    else map.setView([cityObj.lat, cityObj.lng], 12, { animate: false });
+                }
+            };
+            requestAnimationFrame(runZoom);
+        }
+
         // Render Glowing Custom HTML Markers
-        function renderMapMarkers() {
+        function renderMapMarkers(zoomOptions = { zoom: true, animate: false }) {
             markersGroup.clearLayers();
 
             filteredCinemas.forEach(cinema => {
-                const isPremium = cinema.formats.includes('IMAX') || cinema.rating >= 4.8;
+                const lat = Number(cinema.latitude);
+                const lng = Number(cinema.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+                const isPremium = (cinema.formats || []).includes('IMAX') || Number(cinema.rating) >= 4.8;
                 
                 const customIcon = L.divIcon({
                     className: `cinema-marker-icon marker-${cinema.cinema_id}`,
@@ -551,19 +697,20 @@
                     iconAnchor: [19, 19]
                 });
 
-                const marker = L.marker([cinema.latitude, cinema.longitude], { icon: customIcon });
+                const marker = L.marker([lat, lng], { icon: customIcon });
 
+                const safeName = CineHub.escapeHtml(cinema.cinema_name);
                 const popupContent = `
                     <div class="p-3 space-y-1.5 w-48 text-left">
-                        <p class="font-extrabold text-xs text-white leading-tight">${cinema.cinema_name}</p>
+                        <p class="font-extrabold text-xs text-white leading-tight">${safeName}</p>
                         <div class="flex items-center gap-2 text-[10px] text-slate-300">
-                            <span class="text-amber-400 font-bold"><i class="fa-solid fa-star mr-0.5"></i>${cinema.rating}</span>
+                            <span class="text-amber-400 font-bold"><i class="fa-solid fa-star mr-0.5" aria-hidden="true"></i>${CineHub.escapeHtml(cinema.rating)}</span>
                             <span>•</span>
-                            <span>${cinema.distance_km} km</span>
+                            <span>${CineHub.escapeHtml(cinema.distance_km)} km</span>
                         </div>
-                        <p class="text-[10px] text-rose-400 font-bold">From ₹${cinema.starting_price}</p>
-                        <button data-cinema-id="${cinema.cinema_id}"
-                                class="popup-showtime-btn w-full mt-2 bg-rose-600 hover:bg-rose-500 py-1.5 rounded-lg text-[10px] font-bold text-white transition">
+                        <p class="text-[10px] text-rose-400 font-bold">From ₹${CineHub.escapeHtml(cinema.starting_price)}</p>
+                        <button data-cinema-id="${Number(cinema.cinema_id)}"
+                                class="popup-showtime-btn w-full mt-2 bg-rose-600 hover:bg-rose-500 py-1.5 rounded-lg text-[10px] font-bold text-white transition cursor-pointer">
                             View Showtimes
                         </button>
                     </div>
@@ -589,9 +736,9 @@
                 markersGroup.addLayer(marker);
             });
 
-            if (filteredCinemas.length > 0) {
-                const bounds = L.latLngBounds(filteredCinemas.map(c => [c.latitude, c.longitude]));
-                map.fitBounds(bounds, { padding: [40, 40] });
+            if (zoomOptions && zoomOptions.zoom) {
+                const cityObj = CITY_DIRECTORY.find(c => c.name.toLowerCase() === activeCity.toLowerCase()) || null;
+                focusCityOnMap(cityObj, Boolean(zoomOptions.animate));
             }
         }
 
@@ -609,63 +756,79 @@
                 return;
             }
 
-            container.innerHTML = filteredCinemas.map(c => `
-                <div class="bg-slate-900/60 border border-slate-800/80 rounded-3xl overflow-hidden backdrop-blur-xl shadow-xl flex flex-col justify-between hover:border-slate-700 transition duration-300 group">
+            container.innerHTML = filteredCinemas.map(c => {
+                const name = CineHub.escapeHtml(c.cinema_name);
+                const img = CineHub.safeUrl(c.image_url, FALLBACK_CINEMA_IMG);
+                const badge = CineHub.escapeHtml(c.badge || '');
+                const area = CineHub.escapeHtml(c.area || '');
+                const addr = CineHub.escapeHtml(c.address || '');
+                const fmts = (c.formats || []).map(f => `<span class="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] font-bold text-slate-300">${CineHub.escapeHtml(f)}</span>`).join('');
+                const facs = (c.facilities || []).slice(0, 3).map(x => CineHub.escapeHtml(x)).join(' • ');
+                return `
+                <article class="bg-slate-900/60 border border-slate-800/80 rounded-3xl overflow-hidden backdrop-blur-xl shadow-xl flex flex-col justify-between hover:border-slate-700 transition duration-300 group">
                     <div>
                         <div class="relative h-44 w-full overflow-hidden">
-                            <img src="${c.image_url}" alt="${c.cinema_name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                            <img src="${img}" alt="${name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                                 onerror="this.onerror=null; this.src='${FALLBACK_CINEMA_IMG}';">
                             <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent"></div>
-                            
                             <div class="absolute top-3 left-3 flex gap-1.5">
-                                ${c.badge ? `<span class="px-2.5 py-1 rounded-full bg-rose-600/90 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider">${c.badge}</span>` : ''}
+                                ${badge ? `<span class="px-2.5 py-1 rounded-full bg-rose-600/90 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider">${badge}</span>` : ''}
                             </div>
                             <div class="absolute top-3 right-3 bg-slate-950/80 backdrop-blur-md border border-slate-700/60 px-2 py-1 rounded-xl text-xs font-black text-amber-400 flex items-center gap-1">
-                                <i class="fa-solid fa-star text-[10px]"></i>
-                                <span>${c.rating}</span>
+                                <i class="fa-solid fa-star text-[10px]" aria-hidden="true"></i>
+                                <span>${CineHub.escapeHtml(c.rating)}</span>
                             </div>
                             <div class="absolute bottom-3 left-3 flex items-center gap-1.5 text-xs text-slate-300 font-semibold">
-                                <i class="fa-solid fa-location-dot text-rose-500"></i>
-                                <span>${c.distance_km} km away • ${c.area}</span>
+                                <i class="fa-solid fa-location-dot text-rose-500" aria-hidden="true"></i>
+                                <span>${CineHub.escapeHtml(c.distance_km)} km away • ${area}</span>
                             </div>
                         </div>
 
                         <div class="p-5 space-y-3">
                             <div>
-                                <h3 class="font-bold text-base text-white group-hover:text-rose-400 transition">${c.cinema_name}</h3>
-                                <p class="text-xs text-slate-400 line-clamp-1 mt-0.5">${c.address}</p>
+                                <h3 class="font-bold text-base text-white group-hover:text-rose-400 transition">${name}</h3>
+                                <p class="text-xs text-slate-400 line-clamp-1 mt-0.5">${addr}</p>
                             </div>
-
-                            <div class="flex flex-wrap gap-1.5">
-                                ${c.formats.map(f => `<span class="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] font-bold text-slate-300">${f}</span>`).join('')}
-                            </div>
-
+                            <div class="flex flex-wrap gap-1.5">${fmts}</div>
                             <p class="text-[11px] text-slate-400 flex items-center gap-2">
-                                <i class="fa-solid fa-couch text-rose-400"></i>
-                                <span>${c.facilities.slice(0, 3).join(' • ')}</span>
+                                <i class="fa-solid fa-couch text-rose-400" aria-hidden="true"></i>
+                                <span>${facs}</span>
                             </p>
                         </div>
                     </div>
 
-                    <div class="p-5 pt-0 border-t border-slate-800/60 mt-4 flex items-center justify-between">
+                    <div class="p-5 pt-0 border-t border-slate-800/60 mt-4 flex items-center justify-between gap-2">
                         <div>
                             <span class="text-[10px] uppercase font-bold text-slate-500 block">Tickets From</span>
-                            <span class="text-base font-black text-white">₹${c.starting_price}</span>
+                            <span class="text-base font-black text-white">₹${CineHub.escapeHtml(c.starting_price)}</span>
                         </div>
-                        <button onclick="openCinemaDetailModal(${c.cinema_id})" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-rose-950/40">
+                        <button type="button" onclick="openCinemaDetailModal(${Number(c.cinema_id)})" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-rose-950/40 cursor-pointer">
                             View Showtimes
                         </button>
                     </div>
-                </div>
-            `).join('');
+                </article>`;
+            }).join('');
         }
 
         function updateBestMatch() {
-            if (filteredCinemas.length === 0) return;
+            const card = document.getElementById('best-match-card');
+            if (filteredCinemas.length === 0) {
+                document.getElementById('best-match-name').innerText = `No cinemas match filters in ${activeCity}`;
+                document.getElementById('best-match-reasons').innerText = 'Try resetting filters or increasing the distance/price slider.';
+                document.getElementById('best-match-percent').innerText = '0 Match';
+                const btn = document.getElementById('best-match-action');
+                btn.disabled = true;
+                btn.classList.add('opacity-40', 'cursor-not-allowed');
+                return;
+            }
             const topMatch = filteredCinemas[0];
-
+            const btn = document.getElementById('best-match-action');
+            btn.disabled = false;
+            btn.classList.remove('opacity-40', 'cursor-not-allowed');
+            document.getElementById('best-match-percent').innerText = `${Math.min(99, Math.round(topMatch.rating * 20))}% Match`;
             document.getElementById('best-match-name').innerText = topMatch.cinema_name;
-            document.getElementById('best-match-reasons').innerText = `${topMatch.distance_km} km away • ${topMatch.formats.join(' • ')} • From ₹${topMatch.starting_price}`;
-            document.getElementById('best-match-action').setAttribute('onclick', `openCinemaDetailModal(${topMatch.cinema_id})`);
+            document.getElementById('best-match-reasons').innerText = `${topMatch.area ? topMatch.area + ' • ' : ''}${topMatch.distance_km} km away • ${topMatch.formats.join(' • ')} • From ₹${topMatch.starting_price}`;
+            btn.onclick = () => openCinemaDetailModal(topMatch.cinema_id);
         }
 
         function focusCinema(id, lat, lng) {
@@ -718,51 +881,54 @@
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
 
-                document.getElementById('modal-cinema-img').src            = data.image_url   || '';
+                document.getElementById('modal-cinema-img').src            = CineHub.safeUrl(data.image_url, FALLBACK_CINEMA_IMG);
                 document.getElementById('modal-cinema-name').innerText      = data.cinema_name || 'Unknown Cinema';
                 document.getElementById('modal-cinema-address').innerText   = data.address     || '';
-                document.getElementById('modal-cinema-rating').innerHTML    = `<i class="fa-solid fa-star mr-1"></i>${data.rating}`;
+                document.getElementById('modal-cinema-rating').innerHTML    = `<i class="fa-solid fa-star mr-1" aria-hidden="true"></i>${CineHub.escapeHtml(data.rating)}`;
                 document.getElementById('modal-cinema-distance').innerText  = `• ${data.distance_km} km away`;
                 document.getElementById('modal-cinema-badge').innerText     = data.badge       || 'CINEHUB CERTIFIED';
 
                 document.getElementById('modal-formats-container').innerHTML = (data.formats || []).map(f => `
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-200">${f}</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-200">${CineHub.escapeHtml(f)}</span>
                 `).join('');
 
                 document.getElementById('modal-facilities-container').innerHTML = (data.facilities || []).map(fac => `
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-medium text-slate-400"><i class="fa-solid fa-check text-rose-500 mr-1"></i>${fac}</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-medium text-slate-400"><i class="fa-solid fa-check text-rose-500 mr-1" aria-hidden="true"></i>${CineHub.escapeHtml(fac)}</span>
                 `).join('');
 
                 document.getElementById('modal-directions-btn').href =
-                    `https://www.google.com/maps/dir/?api=1&destination=${data.latitude},${data.longitude}`;
+                    `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(data.latitude)},${encodeURIComponent(data.longitude)}`;
 
                 const showsContainer = document.getElementById('modal-shows-container');
                 if (!data.movies || data.movies.length === 0) {
                     showsContainer.innerHTML = `<p class="text-xs text-slate-500 italic">No available showtimes for this cinema.</p>`;
                 } else {
-                    showsContainer.innerHTML = data.movies.map(m => `
+                    showsContainer.innerHTML = data.movies.map(m => {
+                        const mTitle = CineHub.escapeHtml(m.title);
+                        const mPoster = CineHub.safeUrl(m.poster_url, FALLBACK_CINEMA_IMG);
+                        return `
                         <div class="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <img src="${m.poster_url}" 
-                                     alt="${m.title}"
-                                     class="w-12 h-16 object-cover rounded-xl border border-slate-700"
-                                     onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';">
-                                <div>
-                                    <h5 class="font-bold text-sm text-white">${m.title}</h5>
-                                    <p class="text-[11px] text-slate-400">${m.genre} • ${m.duration}</p>
+                            <div class="flex items-center gap-3 min-w-0">
+                                <img src="${mPoster}"
+                                     alt="${mTitle} poster"
+                                     class="w-12 h-16 object-cover rounded-xl border border-slate-700 shrink-0"
+                                     onerror="this.onerror=null; this.src='${FALLBACK_CINEMA_IMG}';">
+                                <div class="min-w-0">
+                                    <h5 class="font-bold text-sm text-white truncate">${mTitle}</h5>
+                                    <p class="text-[11px] text-slate-400 truncate">${CineHub.escapeHtml(m.genre || '')} • ${CineHub.escapeHtml(m.duration || '')}</p>
                                 </div>
                             </div>
                             <div class="flex flex-wrap gap-2">
-                                ${m.showtimes.map(st => `
-                                    <button onclick="goToSeatBooking(${m.movie_id}, ${st.showtime_id})"
-                                            class="bg-slate-900 hover:bg-rose-600 border border-slate-800 hover:border-rose-500 rounded-xl px-3 py-2 transition text-center group">
-                                        <span class="text-xs font-black text-white block">${st.time}</span>
-                                        <span class="text-[9px] font-semibold text-slate-400 group-hover:text-rose-200 block">${st.type} • ₹${st.price}</span>
+                                ${(m.showtimes || []).map(st => `
+                                    <button type="button" onclick="goToSeatBooking(${Number(m.movie_id)}, ${Number(st.showtime_id)})"
+                                            class="bg-slate-900 hover:bg-rose-600 border border-slate-800 hover:border-rose-500 rounded-xl px-3 py-2 transition text-center group cursor-pointer">
+                                        <span class="text-xs font-black text-white block">${CineHub.escapeHtml(st.time)}</span>
+                                        <span class="text-[9px] font-semibold text-slate-400 group-hover:text-rose-200 block">${CineHub.escapeHtml(st.type)} • ₹${CineHub.escapeHtml(st.price)}</span>
                                     </button>
                                 `).join('')}
                             </div>
-                        </div>
-                    `).join('');
+                        </div>`;
+                    }).join('');
                 }
 
             } catch (err) {
@@ -781,11 +947,70 @@
             window.location.href = `/select-seats?movie_id=${movieId}&showtime_id=${showtimeId}`;
         }
 
-        function changeLocationPrompt() {
-            const city = prompt("Enter your preferred city or locality (e.g. Mumbai, Pune, Thane, Delhi):", "Mumbai");
-            if (city) {
-                document.getElementById('current-city-label').innerText = `${city}, IN`;
+        function openCityModal() {
+            pendingCity = activeCity;
+            document.getElementById('city-search-input').value = '';
+            renderCityList();
+            const m = document.getElementById('city-select-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            document.getElementById('city-search-input').focus();
+        }
+
+        function closeCityModal() {
+            const m = document.getElementById('city-select-modal');
+            if (!m) return;
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function renderCityList() {
+            const q = document.getElementById('city-search-input').value.trim().toLowerCase();
+            const matches = CITY_DIRECTORY.filter(c => c.name.toLowerCase().includes(q) || c.state.toLowerCase().includes(q));
+            const list = document.getElementById('city-options-list');
+            if (matches.length === 0) {
+                list.innerHTML = '<div class="col-span-2 py-6 text-center text-xs text-slate-400">No matching cities found.</div>';
+                return;
             }
+            list.innerHTML = matches.map(c => {
+                const selected = c.name === pendingCity;
+                const count = cityCounts[c.name.toLowerCase()];
+                const sub = count != null ? `${count} ${count === 1 ? 'cinema' : 'cinemas'}` : c.state;
+                return `<button type="button" onclick="selectPendingCity('${CineHub.escapeHtml(c.name)}')" ondblclick="selectPendingCity('${CineHub.escapeHtml(c.name)}'); confirmCitySelection();"
+                    class="flex flex-col items-start gap-0.5 px-3.5 py-3 rounded-xl border text-left transition cursor-pointer ${selected ? 'bg-rose-600/20 border-rose-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'}">
+                    <span class="text-xs font-extrabold">${CineHub.escapeHtml(c.name)}, ${CineHub.escapeHtml(c.state)}</span>
+                    <span class="text-[10px] ${selected ? 'text-rose-300' : 'text-slate-500'}">${CineHub.escapeHtml(sub)}</span>
+                </button>`;
+            }).join('');
+        }
+
+        function selectPendingCity(cityName) {
+            pendingCity = cityName;
+            renderCityList();
+        }
+
+        async function confirmCitySelection() {
+            const cityObj = CITY_DIRECTORY.find(c => c.name === pendingCity);
+            if (!cityObj) return;
+            activeCity = cityObj.name;
+            localStorage.setItem('cinehub_city', activeCity);
+            document.getElementById('current-city-label').innerText = `${cityObj.name}, ${cityObj.state}`;
+            closeCityModal();
+
+            // Fetch live cinemas for the selected city, reset filters, and smoothly zoom map in once
+            await fetchCinemas(activeCity);
+            resetAllFilters(false);
+            applyFilters({ zoom: false });
+            setTimeout(() => focusCityOnMap(cityObj, true), 60);
+
+            const mapEl = document.getElementById('map');
+            if (mapEl) {
+                const rect = mapEl.getBoundingClientRect();
+                if (rect.top < 0 || rect.top > window.innerHeight * 0.7) {
+                    mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+            CineHub.toast(`Showing ${filteredCinemas.length} cinema${filteredCinemas.length === 1 ? '' : 's'} in ${cityObj.name}!`, 'success', 2600);
         }
 
         // DOMContentLoaded fires as soon as HTML is parsed — Leaflet (loaded in

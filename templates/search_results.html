@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Search Results - CineHub</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 </head>
-<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-rose-500 selection:text-white">
+<body data-active-nav="movies" class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
 
     <!-- Ambient Glow -->
     <div class="fixed inset-0 pointer-events-none z-0">
@@ -40,23 +42,27 @@
                        value="{{ query }}" 
                        placeholder="Search movies, genre..." 
                        class="bg-slate-900/90 border border-slate-800 rounded-full px-4 py-2 pl-9 pr-8 text-xs text-slate-200 focus:outline-none focus:border-rose-500 w-48 sm:w-64 transition">
-                <button type="submit" 
-                        title="Search"
-                        class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs transition p-1">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+                <button type="submit"
+                        aria-label="Submit search"
+                        class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs transition p-1 cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 </button>
                 {% if query %}
-                <a href="/" 
-                   title="Clear search" 
+                <a href="/"
+                   aria-label="Clear search"
                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs">
-                    <i class="fa-solid fa-xmark"></i>
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </a>
                 {% endif %}
             </form>
-            <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden sm:inline-block">
+            <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden lg:inline-block">
                 Find Theaters
             </a>
-            <div id="auth-nav-slot" class="shrink-0"></div>
+            <div id="auth-nav-slot" class="hidden md:block shrink-0"></div>
+            <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
+                    class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 flex items-center justify-center cursor-pointer shrink-0">
+                <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
+            </button>
         </div>
     </header>
 
@@ -157,6 +163,18 @@
         {% endif %}
 
     </main>
+
+    <footer class="bg-slate-950/90 border-t border-slate-900 py-7 px-6 mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+            <span>© 2026 CineHub. All Rights Reserved.</span>
+            <nav class="flex gap-5 font-semibold" aria-label="Footer navigation">
+                <a href="/" class="hover:text-white transition">Movies</a>
+                <a href="/cinema-explorer" class="hover:text-white transition">Cinemas</a>
+                <a href="/rewards" class="hover:text-white transition">Rewards</a>
+                <a href="/booking-history" class="hover:text-white transition">Bookings</a>
+            </nav>
+        </div>
+    </footer>
     <script>document.addEventListener('DOMContentLoaded', () => CineHub.hydrateAuthNav());</script>
 </body>
 </html>
