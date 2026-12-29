@@ -50,9 +50,33 @@
                 <span class="text-[10px] text-slate-500 font-bold" id="stat-movies-sub">0 archived</span>
             </div>
             <div class="glass-card p-5 rounded-3xl space-y-1">
-                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Showtimes</span>
-                <p id="stat-shows-active" class="text-2xl sm:text-3xl font-black text-amber-400">0</p>
-                <span class="text-[10px] text-slate-500 font-bold" id="stat-shows-sub">0 expired</span>
+                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Showtime Window</span>
+                <p id="stat-shows-window" class="text-2xl sm:text-3xl font-black text-amber-400">3 Days</p>
+                <span class="text-[10px] text-slate-500 font-bold" id="stat-shows-sub">Rolling schedule</span>
+            </div>
+        </div>
+
+        <!-- Showtime Health & Legacy Counters -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="glass-card p-5 rounded-3xl space-y-1">
+                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Active Showtimes</span>
+                <p id="stat-shows-active" class="text-2xl sm:text-3xl font-black text-white">0</p>
+                <span class="text-[10px] text-slate-500 font-bold" id="stat-shows-total-sub">0 total records</span>
+            </div>
+            <div class="glass-card p-5 rounded-3xl space-y-1">
+                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Upcoming Showtimes</span>
+                <p id="stat-shows-upcoming" class="text-2xl sm:text-3xl font-black text-emerald-400">0</p>
+                <span class="text-[10px] text-emerald-500/80 font-bold">Bookable future slots</span>
+            </div>
+            <div class="glass-card p-5 rounded-3xl space-y-1">
+                <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Expired Showtimes</span>
+                <p id="stat-shows-expired" class="text-2xl sm:text-3xl font-black text-slate-300">0</p>
+                <span class="text-[10px] text-slate-500 font-bold">Historical preserved</span>
+            </div>
+            <div class="glass-card p-5 rounded-3xl space-y-1 border border-amber-500/20">
+                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider">Legacy Bookings</span>
+                <p id="stat-legacy-count" class="text-2xl sm:text-3xl font-black text-amber-400">0</p>
+                <span class="text-[10px] text-slate-400 font-bold">NULL user_id (private)</span>
             </div>
         </div>
 
@@ -85,17 +109,22 @@
                     <h2 class="text-base font-black text-white">Catalog Automation</h2>
                     <span id="scheduler-badge" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 text-[10px] font-bold">Checking...</span>
                 </div>
-                <p class="text-xs text-slate-400">Run TMDb catalog ingestion or archive expired screenings on demand.</p>
+                <p class="text-xs text-slate-400">Maintain a duplicate-free rolling 3-day schedule, sync TMDb releases, or expire strictly past screenings.</p>
                 <div class="flex flex-wrap gap-3">
+                    <button type="button" id="refresh-shows-btn" onclick="runRefreshShowtimes()"
+                            class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-5 py-2.5 rounded-xl text-xs transition cursor-pointer flex items-center gap-2 shadow-lg">
+                        <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i><span>Refresh Upcoming Showtimes</span>
+                    </button>
                     <button type="button" id="sync-btn" onclick="runCatalogSync()"
                             class="bg-rose-600 hover:bg-rose-500 text-white font-black px-5 py-2.5 rounded-xl text-xs transition cursor-pointer flex items-center gap-2">
-                        <i class="fa-solid fa-rotate"></i><span>Sync TMDb Movies</span>
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Sync TMDb Movies</span>
                     </button>
                     <button type="button" id="archive-btn" onclick="runArchiveShows()"
                             class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition cursor-pointer flex items-center gap-2">
-                        <i class="fa-solid fa-box-archive"></i><span>Archive Expired Shows</span>
+                        <i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Archive Expired Shows</span>
                     </button>
                 </div>
+                <p id="automation-result-note" class="hidden text-[11px] font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-800/50 rounded-xl px-3.5 py-2"></p>
             </div>
         </div>
 
@@ -166,6 +195,48 @@
             </div>
         </div>
 
+        <!-- Legacy Bookings Section (user_id IS NULL) -->
+        <section class="glass-card p-6 sm:p-8 rounded-3xl space-y-5 border border-amber-500/20" aria-label="Legacy Bookings">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-xl font-black text-white">Legacy Bookings</h2>
+                        <span id="legacy-section-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-black uppercase">0 records</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Historical bookings with <code class="text-amber-300">user_id = NULL</code>. Preserved safely and hidden from all users' private booking histories.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="legacy-target-user" aria-label="Select target user account for legacy booking assignment"
+                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                        <option value="">Select user account...</option>
+                    </select>
+                    <button type="button" id="assign-all-legacy-btn" onclick="assignAllLegacy()"
+                            class="bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black px-4 py-2 rounded-xl text-xs transition cursor-pointer">
+                        Assign All
+                    </button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-900/80 text-slate-400 uppercase text-[10px] font-extrabold border-b border-slate-800">
+                        <tr>
+                            <th class="py-3 px-4">Booking ID</th>
+                            <th class="py-3 px-4">Movie</th>
+                            <th class="py-3 px-4">Showtime</th>
+                            <th class="py-3 px-4">Booking Date</th>
+                            <th class="py-3 px-4">Amount</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4">User Association</th>
+                            <th class="py-3 px-4 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="legacy-bookings-body" class="divide-y divide-slate-800/60">
+                        <tr><td colspan="8" class="py-6 text-center text-slate-500">Loading legacy bookings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         <!-- Recent Bookings -->
         <div class="glass-card p-6 sm:p-8 rounded-3xl space-y-5">
             <h2 class="text-xl font-black text-white">Recent Bookings</h2>
@@ -207,6 +278,8 @@
                 loadRewardsStats(),
                 loadCatalogStatus(),
                 loadAdminMovies(),
+                loadUsersDropdown(),
+                loadLegacyBookings(),
                 loadRecentBookings(),
             ]);
         }
@@ -237,13 +310,123 @@
                 document.getElementById('stat-movies-active').innerText = d.movies.now_showing;
                 document.getElementById('stat-movies-sub').innerText = `${d.movies.archived} archived • ${d.movies.total} total`;
                 document.getElementById('stat-shows-active').innerText = d.showtimes.active;
-                document.getElementById('stat-shows-sub').innerText = `${d.showtimes.expired} expired`;
+                document.getElementById('stat-shows-upcoming').innerText = d.showtimes.upcoming;
+                document.getElementById('stat-shows-expired').innerText = d.showtimes.expired;
+                document.getElementById('stat-shows-total-sub').innerText = `${d.showtimes.total} total records`;
+                document.getElementById('stat-legacy-count').innerText = d.legacy_bookings_count;
                 const badge = document.getElementById('scheduler-badge');
                 badge.innerText = d.scheduler_running ? 'Scheduler Running' : 'Scheduler Idle';
                 badge.className = d.scheduler_running
                     ? 'px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-400 text-[10px] font-bold'
                     : 'px-2.5 py-1 rounded-full bg-amber-950 border border-amber-700 text-amber-400 text-[10px] font-bold';
             } catch (_) {}
+        }
+
+        async function loadUsersDropdown() {
+            try {
+                const users = await CineHub.api('/api/admin/users');
+                const sel = document.getElementById('legacy-target-user');
+                const prev = sel.value;
+                sel.innerHTML = '<option value="">Select user account...</option>' + (users || []).map(u =>
+                    `<option value="${u.user_id}">${CineHub.escapeHtml(u.full_name)} (${CineHub.escapeHtml(u.email)})</option>`
+                ).join('');
+                if (prev) sel.value = prev;
+            } catch (_) {}
+        }
+
+        async function loadLegacyBookings() {
+            const tbody = document.getElementById('legacy-bookings-body');
+            const badge = document.getElementById('legacy-section-badge');
+            const allBtn = document.getElementById('assign-all-legacy-btn');
+            try {
+                const data = await CineHub.api('/api/admin/legacy-bookings');
+                const rows = data.bookings || [];
+                badge.innerText = `${rows.length} ${rows.length === 1 ? 'record' : 'records'}`;
+                allBtn.disabled = rows.length === 0;
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-emerald-400 font-semibold">No unassigned legacy bookings remaining.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = rows.map(b => `
+                    <tr class="hover:bg-slate-900/40">
+                        <td class="py-3 px-4 font-mono text-amber-300 font-bold">CP-${b.booking_id}</td>
+                        <td class="py-3 px-4 font-bold text-white">${CineHub.escapeHtml(b.movie_title)}</td>
+                        <td class="py-3 px-4 text-slate-300">
+                            <span class="block">${CineHub.escapeHtml(b.theater_name)}</span>
+                            <span class="text-[10px] text-slate-500">${CineHub.escapeHtml(b.show_date || 'N/A')} • ${CineHub.escapeHtml(b.show_time || 'N/A')}</span>
+                        </td>
+                        <td class="py-3 px-4 text-slate-400 text-[11px]">${CineHub.escapeHtml((b.created_at || '').slice(0, 10) || 'N/A')}</td>
+                        <td class="py-3 px-4 font-black text-white">₹${Number(b.total_amount ?? 0)}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold uppercase">${CineHub.escapeHtml(b.status)}</span></td>
+                        <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-black uppercase">Legacy Booking</span></td>
+                        <td class="py-3 px-4 text-right">
+                            <button type="button" onclick="assignSingleLegacy(${b.booking_id})" aria-label="Assign legacy booking CP-${b.booking_id}"
+                                    class="bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer">
+                                Assign
+                            </button>
+                        </td>
+                    </tr>`).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-rose-400">${CineHub.escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        async function assignSingleLegacy(bookingId) {
+            const sel = document.getElementById('legacy-target-user');
+            const targetId = parseInt(sel.value, 10);
+            if (!targetId) {
+                CineHub.toast('Choose a target user account in the dropdown first.', 'warning');
+                sel.focus();
+                return;
+            }
+            const label = sel.options[sel.selectedIndex].text;
+            const ok = await CineHub.confirmModal({
+                title: `Assign Legacy Booking CP-${bookingId}?`,
+                message: `This will explicitly attach booking CP-${bookingId} to ${label}. Original ticket data will be preserved.`,
+                confirmText: 'Assign Booking',
+                cancelText: 'Keep Legacy',
+                variant: 'warning',
+            });
+            if (!ok) return;
+            try {
+                const res = await CineHub.api('/api/admin/legacy-bookings/assign', {
+                    method: 'POST',
+                    body: { booking_id: bookingId, target_user_id: targetId },
+                });
+                CineHub.toast(res.message, 'success');
+                await refreshDashboard();
+            } catch (err) {
+                CineHub.toast(err.message, 'error');
+            }
+        }
+
+        async function assignAllLegacy() {
+            const sel = document.getElementById('legacy-target-user');
+            const targetId = parseInt(sel.value, 10);
+            if (!targetId) {
+                CineHub.toast('Choose a target user account in the dropdown first.', 'warning');
+                sel.focus();
+                return;
+            }
+            const label = sel.options[sel.selectedIndex].text;
+            const ok = await CineHub.confirmModal({
+                title: 'Assign All Legacy Bookings?',
+                message: `This will attach ALL unassigned (NULL user_id) legacy bookings to ${label}. Original booking amounts and statuses are preserved.`,
+                confirmText: 'Assign All Legacy',
+                cancelText: 'Cancel',
+                variant: 'warning',
+            });
+            if (!ok) return;
+            try {
+                const res = await CineHub.api('/api/admin/legacy-bookings/assign', {
+                    method: 'POST',
+                    body: { assign_all: true, target_user_id: targetId },
+                });
+                CineHub.toast(res.message, 'success');
+                await refreshDashboard();
+            } catch (err) {
+                CineHub.toast(err.message, 'error');
+            }
         }
 
         async function loadAdminMovies() {
@@ -373,6 +556,29 @@
                 await refreshDashboard();
             } catch (err) {
                 CineHub.toast(err.message, 'error');
+            }
+        }
+
+        async function runRefreshShowtimes() {
+            const btn = document.getElementById('refresh-shows-btn');
+            const note = document.getElementById('automation-result-note');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing...</span>';
+            try {
+                const res = await CineHub.api('/api/admin/refresh-showtimes', {
+                    method: 'POST',
+                    body: { days_ahead: 3 },
+                });
+                const msg = `Schedule refreshed (${res.window_start} → ${res.window_end}): Created ${res.created}, Updated ${res.updated}, Skipped ${res.skipped} across ${res.movies_covered} movies.`;
+                note.innerText = msg;
+                note.classList.remove('hidden');
+                CineHub.toast(msg, 'success', 4500);
+                await refreshDashboard();
+            } catch (err) {
+                CineHub.toast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-calendar-plus" aria-hidden="true"></i><span>Refresh Upcoming Showtimes</span>';
             }
         }
 

@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from services.movie_sync import (
     archive_expired_shows,
     generate_initial_showtimes_for_movie,
+    refresh_upcoming_showtimes,
     sync_tmdb_catalog,
 )
 
@@ -468,6 +469,7 @@ def init_all_dbs() -> None:
     _safe_add_column(conn, 'movies', 'tmdb_id', 'INTEGER')
     _safe_add_column(conn, 'movies', 'description', 'TEXT')
     _safe_add_column(conn, 'movies', 'release_date', 'TEXT')
+    _safe_add_column(conn, 'movies', 'manual_archive', 'INTEGER DEFAULT 0')
 
     _safe_add_column(conn, 'showtimes', 'cinema_id', 'INTEGER')
     _safe_add_column(conn, 'showtimes', 'screen_type', "TEXT DEFAULT 'Standard 2D'")
@@ -499,7 +501,33 @@ def init_all_dbs() -> None:
     conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_showtime_status ON bookings (showtime_id, status)')
     conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_user ON bookings (user_id)')
     conn.execute('CREATE INDEX IF NOT EXISTS idx_showtimes_movie_date ON showtimes (movie_id, show_date)')
+    conn.execute('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_showtimes_unique_slot
+        ON showtimes (cinema_id, movie_id, show_date, show_time_24)
+        WHERE cinema_id IS NOT NULL AND show_date IS NOT NULL AND show_time_24 IS NOT NULL
+    ''')
     conn.execute('CREATE INDEX IF NOT EXISTS idx_reward_txns_user ON reward_transactions (user_id)')
+
+    # One-time safe recovery of real theatrical releases that the old
+    # archive_expired_shows() job auto-archived when November slots expired.
+    # Never overrides movies manually archived by an admin (manual_archive = 1).
+    auto_archived_titles = (
+        'Avatar: The Way of Water',
+        'Kalki 2898 AD',
+        'Stree 2: Sarkate Ka Aatank',
+        'Singham Again',
+        'Devara: Part 1',
+        'Deadpool & Wolverine',
+        'Gladiator II',
+    )
+    ph_t = ','.join('?' for _ in auto_archived_titles)
+    conn.execute(
+        f"""UPDATE movies SET status = 'NOW_SHOWING'
+            WHERE status = 'ARCHIVED'
+              AND COALESCE(manual_archive, 0) = 0
+              AND title IN ({ph_t})""",
+        auto_archived_titles,
+    )
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users (referral_code) WHERE referral_code IS NOT NULL')
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_idempotency ON payments (idempotency_key) WHERE idempotency_key IS NOT NULL')
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_user_ach_unique ON user_achievements (user_id, badge_key)')
@@ -952,24 +980,63 @@ def _resolve_discount(conn: sqlite3.Connection, user_id: int | None, promo_code:
 
 
 # ---------------------------------------------------------------------------
-# Scheduled Background Jobs
+# Scheduled Background Jobs & Dev-Only Rolling Showtime Check
 # ---------------------------------------------------------------------------
+def _ensure_dev_upcoming_showtimes() -> None:
+    """
+    Development-mode helper ONLY (skipped when FLASK_ENV=production or
+    CINEHUB_AUTO_REFRESH_SHOWS=0). Checks if any active movie lacks an
+    upcoming active screening in today..today+3 and safely fills gaps.
+    """
+    is_prod = os.environ.get('FLASK_ENV', 'development').strip().lower() == 'production'
+    auto_opt = os.environ.get('CINEHUB_AUTO_REFRESH_SHOWS', '1').strip()
+    if is_prod or auto_opt != '1':
+        return
+    try:
+        now_local = datetime.now().strftime('%Y-%m-%d %H:%M')
+        conn = get_db_connection()
+        missing_movie_shows = conn.execute("""
+            SELECT COUNT(*) FROM movies m
+            WHERE COALESCE(m.status, 'NOW_SHOWING') = 'NOW_SHOWING'
+              AND NOT EXISTS (
+                  SELECT 1 FROM showtimes s
+                  WHERE s.movie_id = m.movie_id
+                    AND COALESCE(s.status, 'ACTIVE') = 'ACTIVE'
+                    AND s.show_date IS NOT NULL
+                    AND s.show_time_24 IS NOT NULL
+                    AND datetime(s.show_date || ' ' || s.show_time_24) >= datetime(?)
+              )
+        """, (now_local,)).fetchone()[0]
+        conn.close()
+        if missing_movie_shows > 0:
+            app.logger.info(
+                f'[DevSeed] {missing_movie_shows} active movie(s) missing upcoming showtimes — refreshing rolling schedule...'
+            )
+            res = refresh_upcoming_showtimes(db_path=DB_PATH, days_ahead=3)
+            app.logger.info(f'[DevSeed] Result: {res}')
+    except Exception as exc:
+        app.logger.warning(f'[DevSeed] Rolling showtime check skipped: {exc}')
+
+
 @scheduler.task('interval', id='archive_expired_shows_job', hours=1)
 def scheduled_archive_job():
     with app.app_context():
         app.logger.info('[Scheduler] Running hourly archive_expired_shows()...')
-        archive_expired_shows()
+        res = archive_expired_shows(db_path=DB_PATH)
+        app.logger.info(f'[Scheduler] Archive result: {res}')
 
 
 @scheduler.task('cron', id='sync_tmdb_catalog_job', hour=4, minute=0)
 def scheduled_sync_job():
     with app.app_context():
         app.logger.info('[Scheduler] Running daily 04:00 AM sync_tmdb_catalog()...')
-        sync_tmdb_catalog()
+        res = sync_tmdb_catalog()
+        app.logger.info(f'[Scheduler] Sync result: {res}')
 
 
 if (os.environ.get('CINEHUB_DISABLE_SCHEDULER') != '1'
         and (not app.debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true')):
+    _ensure_dev_upcoming_showtimes()
     try:
         scheduler.start()
         app.logger.info('[Scheduler] Flask-APScheduler started successfully.')
@@ -2599,9 +2666,10 @@ def admin_update_movie(movie_id: int):
     conn.execute('''
         UPDATE movies
         SET title = ?, genre = ?, duration = ?, duration_mins = ?, rating = ?,
-            description = ?, poster_url = ?, trailer_url = ?, status = ?
+            description = ?, poster_url = ?, trailer_url = ?, status = ?,
+            manual_archive = CASE WHEN ? = 'ARCHIVED' THEN 1 ELSE 0 END
         WHERE movie_id = ?
-    ''', (title, genre, dur_str, dur_mins, rating, desc, poster_url, trailer_url, status, movie_id))
+    ''', (title, genre, dur_str, dur_mins, rating, desc, poster_url, trailer_url, status, status, movie_id))
     conn.commit()
     updated = dict(conn.execute('SELECT * FROM movies WHERE movie_id = ?', (movie_id,)).fetchone())
     conn.close()
@@ -2619,7 +2687,7 @@ def admin_delete_movie(movie_id: int):
 
     booking_cnt = conn.execute('SELECT COUNT(*) FROM bookings WHERE movie_id = ?', (movie_id,)).fetchone()[0]
     if booking_cnt > 0:
-        conn.execute("UPDATE movies SET status = 'ARCHIVED' WHERE movie_id = ?", (movie_id,))
+        conn.execute("UPDATE movies SET status = 'ARCHIVED', manual_archive = 1 WHERE movie_id = ?", (movie_id,))
         conn.commit()
         conn.close()
         return jsonify({
@@ -2716,37 +2784,173 @@ def trigger_movie_sync():
     return jsonify(result)
 
 
+@app.route('/api/admin/refresh-showtimes', methods=['POST'])
+@admin_required
+def trigger_refresh_showtimes():
+    payload = request.get_json(silent=True) or {}
+    try:
+        days_ahead = int(payload.get('days_ahead', 3))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'days_ahead must be an integer between 1 and 7.'}), 400
+    days_ahead = max(1, min(days_ahead, 7))
+    result = refresh_upcoming_showtimes(db_path=DB_PATH, days_ahead=days_ahead)
+    code = 200 if result.get('status') == 'success' else 500
+    return jsonify(result), code
+
+
 @app.route('/api/admin/archive-shows', methods=['POST'])
 @admin_required
 def trigger_archive_cleanup():
-    result = archive_expired_shows()
-    return jsonify(result)
+    result = archive_expired_shows(db_path=DB_PATH)
+    code = 200 if result.get('status') != 'error' else 500
+    return jsonify(result), code
+
+
+@app.route('/api/admin/legacy-bookings', methods=['GET'])
+@admin_required
+def admin_legacy_bookings():
+    conn = get_db_connection()
+    rows = conn.execute('''
+        SELECT b.booking_id, b.user_id, b.movie_id, b.showtime_id, b.seats_booked,
+               b.total_amount, b.status, b.payment_status, b.created_at,
+               COALESCE(m.title, 'Unknown Movie') as movie_title,
+               COALESCE(s.theater_name, 'Legacy Theater') as theater_name,
+               COALESCE(s.show_date, '') as show_date,
+               COALESCE(s.show_time, 'N/A') as show_time
+        FROM bookings b
+        LEFT JOIN movies m ON b.movie_id = m.movie_id
+        LEFT JOIN showtimes s ON b.showtime_id = s.showtime_id
+        WHERE b.user_id IS NULL
+        ORDER BY b.booking_id DESC
+    ''').fetchall()
+    conn.close()
+    items = []
+    for r in rows:
+        d = dict(r)
+        d['is_legacy'] = True
+        d['user_label'] = 'Legacy Booking'
+        items.append(d)
+    return jsonify({'count': len(items), 'bookings': items})
+
+
+@app.route('/api/admin/users', methods=['GET'])
+@admin_required
+def admin_list_users():
+    conn = get_db_connection()
+    rows = conn.execute('SELECT user_id, full_name, email, role FROM users ORDER BY user_id ASC').fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route('/api/admin/legacy-bookings/assign', methods=['POST'])
+@admin_required
+def admin_assign_legacy_bookings():
+    """
+    Explicit, admin-confirmed migration tool to attach legacy (user_id IS NULL)
+    bookings to a chosen existing user account (never automatic or random).
+    """
+    data = request.get_json(silent=True) or {}
+    try:
+        target_user_id = int(data.get('target_user_id'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'A valid target_user_id is required.'}), 400
+
+    assign_all = bool(data.get('assign_all', False))
+    booking_id = data.get('booking_id')
+    if not assign_all and booking_id is None:
+        return jsonify({'error': 'Specify booking_id or set assign_all=true.'}), 400
+
+    conn = get_db_connection()
+    try:
+        conn.execute('BEGIN EXCLUSIVE')
+        target = conn.execute('SELECT user_id, full_name, email FROM users WHERE user_id = ?', (target_user_id,)).fetchone()
+        if not target:
+            conn.rollback()
+            return jsonify({'error': 'Target user account not found.'}), 404
+
+        if assign_all:
+            cur = conn.execute(
+                'UPDATE bookings SET user_id = ?, updated_at = ? WHERE user_id IS NULL',
+                (target_user_id, utc_now().isoformat())
+            )
+            migrated = cur.rowcount
+        else:
+            try:
+                bid = int(booking_id)
+            except (TypeError, ValueError):
+                conn.rollback()
+                return jsonify({'error': 'booking_id must be an integer.'}), 400
+            existing = conn.execute('SELECT user_id FROM bookings WHERE booking_id = ?', (bid,)).fetchone()
+            if not existing:
+                conn.rollback()
+                return jsonify({'error': f'Booking CP-{bid} not found.'}), 404
+            if existing['user_id'] is not None:
+                conn.rollback()
+                return jsonify({'error': f'Booking CP-{bid} already belongs to a user account.'}), 409
+            cur = conn.execute(
+                'UPDATE bookings SET user_id = ?, updated_at = ? WHERE booking_id = ? AND user_id IS NULL',
+                (target_user_id, utc_now().isoformat(), bid)
+            )
+            migrated = cur.rowcount
+
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        app.logger.error(f'[LegacyMigration] Error assigning legacy bookings: {exc}')
+        return jsonify({'error': 'Failed to assign legacy bookings.', 'detail': str(exc)}), 500
+    finally:
+        conn.close()
+
+    app.logger.info(
+        f'[LegacyMigration] Admin assigned {migrated} legacy booking(s) to user #{target_user_id} ({target["email"]}).'
+    )
+    return jsonify({
+        'success': True,
+        'migrated_count': migrated,
+        'target_user': dict(target),
+        'message': f'Assigned {migrated} legacy booking(s) to {target["full_name"]} ({target["email"]}).',
+    })
 
 
 @app.route('/api/admin/catalog-status', methods=['GET'])
 @app.route('/api/admin/catalog-stats', methods=['GET'])
 @admin_required
 def get_catalog_status():
+    now_local = datetime.now().strftime('%Y-%m-%d %H:%M')
     conn = get_db_connection()
     now_showing = conn.execute("SELECT COUNT(*) FROM movies WHERE COALESCE(status, 'NOW_SHOWING') = 'NOW_SHOWING'").fetchone()[0]
     archived = conn.execute("SELECT COUNT(*) FROM movies WHERE status = 'ARCHIVED'").fetchone()[0]
-    upcoming = conn.execute("SELECT COUNT(*) FROM movies WHERE status = 'UPCOMING'").fetchone()[0]
+    upcoming_movies = conn.execute("SELECT COUNT(*) FROM movies WHERE status = 'UPCOMING'").fetchone()[0]
     total_movies = conn.execute('SELECT COUNT(*) FROM movies').fetchone()[0]
+
     active_shows = conn.execute("SELECT COUNT(*) FROM showtimes WHERE COALESCE(status, 'ACTIVE') = 'ACTIVE'").fetchone()[0]
+    upcoming_shows = conn.execute("""
+        SELECT COUNT(*) FROM showtimes
+        WHERE COALESCE(status, 'ACTIVE') = 'ACTIVE'
+          AND show_date IS NOT NULL
+          AND show_time_24 IS NOT NULL
+          AND datetime(show_date || ' ' || show_time_24) >= datetime(?)
+    """, (now_local,)).fetchone()[0]
     expired_shows = conn.execute("SELECT COUNT(*) FROM showtimes WHERE status = 'EXPIRED'").fetchone()[0]
+    total_shows = conn.execute('SELECT COUNT(*) FROM showtimes').fetchone()[0]
+    legacy_bookings = conn.execute('SELECT COUNT(*) FROM bookings WHERE user_id IS NULL').fetchone()[0]
     conn.close()
     return jsonify({
         'movies': {
             'now_showing': now_showing,
-            'upcoming': upcoming,
+            'upcoming': upcoming_movies,
             'archived': archived,
             'total': total_movies,
         },
         'showtimes': {
             'active': active_shows,
+            'upcoming': upcoming_shows,
             'expired': expired_shows,
+            'total': total_shows,
         },
+        'legacy_bookings_count': legacy_bookings,
         'scheduler_running': bool(scheduler.running),
+        'server_time_local': now_local,
     })
 
 

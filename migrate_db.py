@@ -56,6 +56,10 @@ def run_migration():
         cur.execute("ALTER TABLE movies ADD COLUMN release_date TEXT")
         print("  + Added 'release_date' to movies")
 
+    if 'manual_archive' not in movies_cols:
+        cur.execute("ALTER TABLE movies ADD COLUMN manual_archive INTEGER DEFAULT 0")
+        print("  + Added 'manual_archive' to movies (DEFAULT 0)")
+
     cur.execute("UPDATE movies SET status = 'NOW_SHOWING' WHERE status IS NULL")
 
     # --- 2. MIGRATION FOR SHOWTIMES TABLE ---
@@ -92,9 +96,18 @@ def run_migration():
 
     print(f"  + Backfilled show_date and show_time_24 for {updated_shows} showtimes")
 
-    # Create index for fast date/status queries
+    # Create indexes for fast date/status queries and duplicate prevention
     cur.execute("CREATE INDEX IF NOT EXISTS idx_showtimes_schedule ON showtimes(show_date, show_time_24, status)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_status ON movies(status)")
+    cur.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_showtimes_unique_slot
+        ON showtimes(cinema_id, movie_id, show_date, show_time_24)
+        WHERE cinema_id IS NOT NULL AND show_date IS NOT NULL AND show_time_24 IS NOT NULL
+    """)
+
+    # Safely report legacy bookings (user_id IS NULL) without altering or reassigning them
+    legacy_cnt = cur.execute("SELECT COUNT(*) FROM bookings WHERE user_id IS NULL").fetchone()[0]
+    print(f"  * Legacy bookings preserved (user_id IS NULL): {legacy_cnt}")
 
     conn.commit()
     conn.close()

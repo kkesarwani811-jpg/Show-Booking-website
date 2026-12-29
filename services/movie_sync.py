@@ -246,12 +246,22 @@ def fetch_now_playing_movies(api_key: str = None, region: str = "IN", page: int 
         return CURATED_INDIAN_RELEASES
 
 
-def generate_initial_showtimes_for_movie(conn, movie_id: int):
+def _ensure_showtime_unique_index(conn):
+    """Ensure duplicate showtime prevention index exists safely."""
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_showtimes_unique_slot
+        ON showtimes (cinema_id, movie_id, show_date, show_time_24)
+        WHERE cinema_id IS NOT NULL AND show_date IS NOT NULL AND show_time_24 IS NOT NULL
+    """)
+
+
+def generate_initial_showtimes_for_movie(conn, movie_id: int, days_ahead: int = 3):
     """
-    Generates realistic upcoming showtimes across active cinemas for a newly ingested movie.
-    Covers today, tomorrow, and the day after tomorrow at prime screening times.
+    Generates realistic upcoming showtimes across active cinemas for a movie.
+    Covers today through today + days_ahead, skipping past slots and duplicates.
     """
-    cinemas = conn.execute("SELECT cinema_id, cinema_name FROM cinemas LIMIT 4").fetchall()
+    _ensure_showtime_unique_index(conn)
+    cinemas = conn.execute("SELECT cinema_id, cinema_name FROM cinemas ORDER BY cinema_id").fetchall()
     if not cinemas:
         return 0
 
@@ -262,25 +272,205 @@ def generate_initial_showtimes_for_movie(conn, movie_id: int):
         ("09:30 PM", "21:30", "IMAX 3D", 450.0)
     ]
 
-    today = date.today()
+    now = datetime.now()
+    today = now.date()
+    current_hhmm = now.strftime("%H:%M")
     showtimes_inserted = 0
 
-    for day_offset in range(3):
+    # Schedule on up to 6 diverse cinemas (ensures immediate multi-city coverage without bloating)
+    target_cinemas = cinemas[:6] if len(cinemas) > 6 else cinemas
+    for day_offset in range(max(1, days_ahead + 1)):
         show_date_str = (today + timedelta(days=day_offset)).isoformat()
-        for idx, cinema in enumerate(cinemas):
-            # Select 2 distinct slots per cinema
-            c_id = cinema['cinema_id'] if isinstance(cinema, sqlite3.Row) or isinstance(cinema, dict) else cinema[0]
-            c_name = cinema['cinema_name'] if isinstance(cinema, sqlite3.Row) or isinstance(cinema, dict) else cinema[1]
+        for idx, cinema in enumerate(target_cinemas):
+            c_id = cinema['cinema_id'] if isinstance(cinema, (sqlite3.Row, dict)) else cinema[0]
+            c_name = cinema['cinema_name'] if isinstance(cinema, (sqlite3.Row, dict)) else cinema[1]
             assigned_slots = [slots[(idx + day_offset) % len(slots)], slots[(idx + day_offset + 2) % len(slots)]]
             for s_time, s_time_24, screen, price in assigned_slots:
-                conn.execute("""
-                    INSERT INTO showtimes (
+                if day_offset == 0 and s_time_24 <= current_hhmm:
+                    continue
+                cur = conn.execute("""
+                    INSERT OR IGNORE INTO showtimes (
                         cinema_id, movie_id, theater_name, show_date, show_time, show_time_24, screen_type, price, status
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
                 """, (c_id, movie_id, c_name, show_date_str, s_time, s_time_24, screen, price))
-                showtimes_inserted += 1
+                if cur.rowcount > 0:
+                    showtimes_inserted += 1
 
     return showtimes_inserted
+
+
+def refresh_upcoming_showtimes(conn=None, days_ahead: int = 3, db_path: str = None):
+    """
+    Reusable, idempotent helper that maintains a rolling schedule from today
+    through the next `days_ahead` days for all active (NOW_SHOWING) movies
+    across all cities/cinemas.
+
+    Guarantees:
+    - Never deletes or overwrites historical showtimes or existing bookings.
+    - Never creates duplicate (cinema_id, movie_id, show_date, show_time_24) records.
+    - Restores future valid showtimes accidentally left EXPIRED/NULL to ACTIVE.
+    - Skips slots on today's date whose start time has already passed.
+    """
+    close_after = False
+    if conn is None:
+        if db_path:
+            conn = sqlite3.connect(db_path, timeout=15)
+            conn.row_factory = sqlite3.Row
+            conn.execute('PRAGMA foreign_keys = ON')
+            conn.execute('PRAGMA journal_mode = WAL')
+        else:
+            conn = get_db_connection()
+        close_after = True
+
+    days_ahead = max(1, min(int(days_ahead), 7))
+    now = datetime.now()
+    today = now.date()
+    today_str = today.isoformat()
+    end_str = (today + timedelta(days=days_ahead)).isoformat()
+    now_local_str = now.strftime("%Y-%m-%d %H:%M")
+    current_hhmm = now.strftime("%H:%M")
+
+    created_count = 0
+    updated_count = 0
+    skipped_count = 0
+
+    slots = [
+        ("10:30 AM", "10:30", "Dolby Atmos", 280.0),
+        ("01:45 PM", "13:45", "IMAX 3D", 380.0),
+        ("05:30 PM", "17:30", "4DX 3D", 420.0),
+        ("09:00 PM", "21:00", "Dolby Atmos", 340.0),
+        ("10:45 PM", "22:45", "Laser 4K (Prime)", 360.0),
+    ]
+
+    try:
+        if close_after:
+            conn.execute("BEGIN EXCLUSIVE")
+
+        _ensure_showtime_unique_index(conn)
+
+        # 1. Restore any genuinely FUTURE showtime that was mistakenly marked EXPIRED or NULL
+        cur_fix = conn.execute("""
+            UPDATE showtimes
+            SET status = 'ACTIVE'
+            WHERE (status IS NULL OR status = '' OR status = 'EXPIRED')
+              AND show_date IS NOT NULL
+              AND length(show_date) = 10
+              AND show_time_24 IS NOT NULL
+              AND datetime(show_date || ' ' || show_time_24) >= datetime(?)
+        """, (now_local_str,))
+        updated_count += cur_fix.rowcount
+
+        # 2. Gather active movies & all cinemas (preserving existing relationships)
+        movies = conn.execute("""
+            SELECT movie_id, title FROM movies
+            WHERE COALESCE(status, 'NOW_SHOWING') = 'NOW_SHOWING'
+            ORDER BY movie_id ASC
+        """).fetchall()
+
+        cinemas = conn.execute("""
+            SELECT cinema_id, cinema_name, city, formats FROM cinemas
+            ORDER BY city ASC, cinema_id ASC
+        """).fetchall()
+
+        if not movies or not cinemas:
+            if close_after:
+                conn.commit()
+            return {
+                "status": "success",
+                "created": 0,
+                "updated": updated_count,
+                "skipped": 0,
+                "movies_covered": len(movies),
+                "cinemas_covered": len(cinemas),
+                "window_start": today_str,
+                "window_end": end_str,
+                "timestamp": now.isoformat(),
+            }
+
+        # Group cinemas by city so every city gets every active movie scheduled cleanly
+        cinemas_by_city = {}
+        for c in cinemas:
+            city_key = (c['city'] or 'Default').strip()
+            cinemas_by_city.setdefault(city_key, []).append(c)
+
+        # Existing slot cache for accurate skipped counter & minimal DB churn
+        existing_rows = conn.execute("""
+            SELECT cinema_id, movie_id, show_date, show_time_24
+            FROM showtimes
+            WHERE show_date BETWEEN ? AND ?
+              AND cinema_id IS NOT NULL
+              AND show_time_24 IS NOT NULL
+        """, (today_str, end_str)).fetchall()
+        existing_set = {
+            (int(r['cinema_id']), int(r['movie_id']), str(r['show_date']), str(r['show_time_24']))
+            for r in existing_rows
+        }
+
+        for day_offset in range(days_ahead + 1):
+            show_date_str = (today + timedelta(days=day_offset)).isoformat()
+            for city_key, city_cinemas in cinemas_by_city.items():
+                for m_idx, movie in enumerate(movies):
+                    m_id = int(movie['movie_id'])
+                    # Rotate primary cinema per movie so every theater hosts a rich catalog
+                    chosen_cinema = city_cinemas[(m_idx + day_offset) % len(city_cinemas)]
+                    c_id = int(chosen_cinema['cinema_id'])
+                    c_name = chosen_cinema['cinema_name']
+
+                    # Schedule 1-2 prime slots per movie per city per day
+                    s_time, s_time_24, screen, price = slots[(m_idx + day_offset) % len(slots)]
+                    if day_offset == 0 and s_time_24 <= current_hhmm:
+                        # Bump today's already-past slot to the late-night slot if still in the future
+                        if "22:45" > current_hhmm:
+                            s_time, s_time_24, screen, price = slots[-1]
+                        else:
+                            skipped_count += 1
+                            continue
+
+                    slot_key = (c_id, m_id, show_date_str, s_time_24)
+                    if slot_key in existing_set:
+                        skipped_count += 1
+                        continue
+
+                    cur = conn.execute("""
+                        INSERT OR IGNORE INTO showtimes (
+                            cinema_id, movie_id, theater_name, show_date, show_time,
+                            show_time_24, screen_type, price, status
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+                    """, (c_id, m_id, c_name, show_date_str, s_time, s_time_24, screen, price))
+                    if cur.rowcount > 0:
+                        created_count += 1
+                        existing_set.add(slot_key)
+                    else:
+                        skipped_count += 1
+
+        if close_after:
+            conn.commit()
+
+        result = {
+            "status": "success",
+            "created": created_count,
+            "updated": updated_count,
+            "skipped": skipped_count,
+            "movies_covered": len(movies),
+            "cinemas_covered": len(cinemas),
+            "window_start": today_str,
+            "window_end": end_str,
+            "timestamp": now.isoformat(),
+        }
+        logger.info(
+            f"[ShowtimeRefresh] created={created_count}, updated={updated_count}, "
+            f"skipped={skipped_count}, window={today_str}..{end_str}, movies={len(movies)}"
+        )
+        return result
+
+    except Exception as e:
+        if close_after:
+            conn.rollback()
+        logger.error(f"Error during refresh_upcoming_showtimes: {e}", exc_info=True)
+        return {"status": "error", "error": str(e), "created": 0, "updated": 0, "skipped": 0}
+    finally:
+        if close_after:
+            conn.close()
 
 
 def sync_tmdb_catalog(api_key: str = None):
@@ -345,14 +535,15 @@ def sync_tmdb_catalog(api_key: str = None):
         conn.close()
         return {"status": "error", "error": str(e)}
 
-    # Run automated cleanup after ingestion
+    # Ensure active movies have rolling upcoming showtimes, then expire genuinely past screenings
+    refresh_res = refresh_upcoming_showtimes(conn=conn)
     cleanup_result = archive_expired_shows(conn=conn)
     conn.close()
 
     result = {
         "status": "success",
         "new_movies_added": new_movies_count,
-        "showtimes_created": showtimes_created,
+        "showtimes_created": showtimes_created + refresh_res.get("created", 0),
         "expired_showtimes": cleanup_result.get("expired_showtimes", 0),
         "archived_movies": cleanup_result.get("archived_movies", 0),
         "timestamp": datetime.now().isoformat()
@@ -361,57 +552,67 @@ def sync_tmdb_catalog(api_key: str = None):
     return result
 
 
-def archive_expired_shows(conn=None):
+def archive_expired_shows(conn=None, db_path: str = None):
     """
-    Automated Lifecycle & Cleanup:
-    1. Sets any showtime where datetime(show_date || ' ' || show_time_24) < datetime('now', 'localtime') to 'EXPIRED'.
-    2. If a movie has 0 upcoming active showtimes, set its status to 'ARCHIVED'
-       so it disappears from the live catalog.
+    Safe, Idempotent Automated Cleanup:
+    1. Marks ONLY ACTIVE showtimes whose valid scheduled local date & time
+       have genuinely passed (< current local time) as 'EXPIRED'.
+    2. NEVER expires future showtimes or rows with missing/invalid dates.
+    3. NEVER archives or deactivates movies automatically just because older
+       showtimes expired (prevents accidental catalog wipeout).
+    4. Preserves all historical showtimes and bookings untouched.
     """
     close_after = False
     if conn is None:
-        conn = get_db_connection()
+        if db_path:
+            conn = sqlite3.connect(db_path, timeout=15)
+            conn.row_factory = sqlite3.Row
+            conn.execute('PRAGMA foreign_keys = ON')
+            conn.execute('PRAGMA journal_mode = WAL')
+        else:
+            conn = get_db_connection()
         close_after = True
 
     try:
-        # Step 1: Expire past showtimes
-        # SQLite's datetime('now', 'localtime') evaluates to current local date & time
+        now_local_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+        if close_after:
+            conn.execute("BEGIN EXCLUSIVE")
+
         cur1 = conn.execute("""
             UPDATE showtimes
             SET status = 'EXPIRED'
-            WHERE status = 'ACTIVE'
-              AND datetime(show_date || ' ' || COALESCE(show_time_24, '23:59')) < datetime('now', 'localtime')
-        """)
+            WHERE COALESCE(status, 'ACTIVE') = 'ACTIVE'
+              AND show_date IS NOT NULL
+              AND length(trim(show_date)) = 10
+              AND show_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+              AND show_time_24 IS NOT NULL
+              AND length(trim(show_time_24)) = 5
+              AND show_time_24 GLOB '[0-9][0-9]:[0-9][0-9]'
+              AND datetime(show_date || ' ' || show_time_24) < datetime(?)
+        """, (now_local_str,))
         expired_count = cur1.rowcount
+
+        if close_after:
+            conn.commit()
+
         if expired_count > 0:
-            logger.info(f"Archived {expired_count} expired showtimes.")
+            logger.info(f"[ArchiveExpired] Marked {expired_count} past showtime(s) as EXPIRED (cutoff {now_local_str}). Movies untouched.")
+        else:
+            logger.info(f"[ArchiveExpired] No past active showtimes to expire (cutoff {now_local_str}).")
 
-        # Step 2: Archive movies that have 0 upcoming active showtimes
-        cur2 = conn.execute("""
-            UPDATE movies
-            SET status = 'ARCHIVED'
-            WHERE status = 'NOW_SHOWING'
-              AND movie_id NOT IN (
-                  SELECT DISTINCT movie_id
-                  FROM showtimes
-                  WHERE status = 'ACTIVE'
-                    AND datetime(show_date || ' ' || COALESCE(show_time_24, '23:59')) >= datetime('now', 'localtime')
-              )
-        """)
-        archived_movies_count = cur2.rowcount
-        if archived_movies_count > 0:
-            logger.info(f"Archived {archived_movies_count} movies with no remaining active shows.")
-
-        conn.commit()
         return {
+            "status": "success",
             "expired_showtimes": expired_count,
-            "archived_movies": archived_movies_count
+            "archived_movies": 0,
+            "cutoff_local": now_local_str,
         }
 
     except Exception as e:
-        conn.rollback()
+        if close_after:
+            conn.rollback()
         logger.error(f"Error during archive_expired_shows: {e}", exc_info=True)
-        return {"error": str(e), "expired_showtimes": 0, "archived_movies": 0}
+        return {"status": "error", "error": str(e), "expired_showtimes": 0, "archived_movies": 0}
     finally:
         if close_after:
             conn.close()
