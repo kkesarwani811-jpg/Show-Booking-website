@@ -1,44 +1,15 @@
-﻿<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CineHub Rewards & Loyalty System</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
+﻿{% extends "base.html" %}
+
+{% block title %}CineHub Rewards & Loyalty System{% endblock %}
+{% block body_attrs %}data-active-nav="rewards"{% endblock %}
+{% block head %}
     <style>
         .glass-card { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
         .glow-tier { box-shadow: 0 0 35px -5px rgba(234, 179, 8, 0.25); }
     </style>
-</head>
-<body data-active-nav="rewards" class="min-h-screen flex flex-col bg-[#030712] text-slate-100">
+{% endblock %}
 
-    <!-- Navbar -->
-    <header class="bg-[#030712]/85 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-40 px-4 sm:px-6 py-3.5">
-        <div class="flex items-center justify-between max-w-7xl mx-auto gap-4">
-            <div class="flex items-center gap-6 lg:gap-8">
-                <a href="/" class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1" aria-label="CineHub Home">
-                    <span class="text-rose-600">CINE</span>HUB
-                </a>
-                <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400" aria-label="Primary navigation">
-                    <a href="/" class="hover:text-white transition">Movies</a>
-                    <a href="/cinema-explorer" class="text-rose-400 hover:text-rose-300 transition">Cinemas</a>
-                    <a href="/rewards" class="text-white" aria-current="page">Rewards</a>
-                    <a href="/booking-history" class="hover:text-white transition">My Bookings</a>
-                </nav>
-            </div>
-            <div class="flex items-center gap-2.5">
-                <div id="auth-nav-slot" class="hidden md:block"></div>
-                <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
-                        class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 flex items-center justify-center cursor-pointer">
-                    <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
-                </button>
-            </div>
-        </div>
-    </header>
+{% block content %}
 
     <!-- Logged-out Banner -->
     <div id="auth-gate" class="hidden max-w-lg mx-auto my-20 glass-card rounded-3xl p-10 text-center space-y-4">
@@ -197,18 +168,6 @@
         </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-slate-950/90 border-t border-slate-900 py-7 px-6 mt-auto">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-            <span>© 2026 CineHub. All Rights Reserved.</span>
-            <nav class="flex gap-5 font-semibold" aria-label="Footer navigation">
-                <a href="/" class="hover:text-white transition">Movies</a>
-                <a href="/cinema-explorer" class="hover:text-white transition">Cinemas</a>
-                <a href="/booking-history" class="hover:text-white transition">Bookings</a>
-            </nav>
-        </div>
-    </footer>
-
     <!-- Redemption Confirmation Modal -->
     <div id="redemption-modal" role="dialog" aria-modal="true" aria-labelledby="modal-reward-title"
          class="fixed inset-0 z-[10060] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4 cine-modal-backdrop"
@@ -237,7 +196,9 @@
             <button type="button" id="modal-done-btn" onclick="closeRedemptionModal()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-xs cursor-pointer">Done</button>
         </div>
     </div>
+{% endblock %}
 
+{% block scripts %}
     <script>
         let currentUser = null;
         let currentUserPoints = 0;
@@ -443,5 +404,4 @@
             }
         }
     </script>
-</body>
-</html>
+{% endblock %}

@@ -128,8 +128,10 @@ CURATED_INDIAN_RELEASES = [
 
 
 def get_db_path():
-    """Resolve database path relative to project root."""
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cinematic_pulse.db')
+    """Resolve database path relative to project root or CINEHUB_DB_PATH override."""
+    return os.environ.get('CINEHUB_DB_PATH') or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cinematic_pulse.db'
+    )
 
 
 def get_db_connection():

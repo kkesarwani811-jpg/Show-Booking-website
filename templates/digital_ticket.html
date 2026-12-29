@@ -1,16 +1,10 @@
-﻿<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Digital Ticket & QR Pass - CineHub</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
+﻿{% extends "base.html" %}
+
+{% block title %}Digital Ticket & QR Pass - CineHub{% endblock %}
+{% block body_attrs %}data-active-nav="bookings" data-no-mobile-nav="true"{% endblock %}
+{% block body_class %}bg-[#030712] text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 sm:p-6{% endblock %}
+{% block head %}
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #030712; color: #f8fafc; }
         .glass-pass { background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
         .ticket-notch { position: relative; }
         .ticket-notch::before, .ticket-notch::after {
@@ -27,8 +21,10 @@
             #pass-title, #pass-seats, #pass-total, #pass-code { color: #0f172a !important; }
         }
     </style>
-</head>
-<body data-active-nav="bookings" data-no-mobile-nav="true" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+{% endblock %}
+{% block ambient %}{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
 
     <!-- Error / Unauthorized State -->
     <div id="error-state" class="hidden max-w-md w-full glass-pass rounded-3xl p-8 text-center space-y-4">
@@ -137,7 +133,9 @@
             </button>
         </div>
     </div>
-
+{% endblock %}
+{% block footer %}{% endblock %}
+{% block scripts %}
     <script>
         const urlParams = new URLSearchParams(window.location.search);
         const bookingId = parseInt(urlParams.get('booking_id'), 10);
@@ -216,5 +214,4 @@
             }
         });
     </script>
-</body>
-</html>
+{% endblock %}

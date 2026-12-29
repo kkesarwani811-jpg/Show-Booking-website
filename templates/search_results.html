@@ -1,47 +1,16 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Search Results - CineHub</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
-</head>
-<body data-active-nav="movies" class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+{% extends "base.html" %}
 
-    <!-- Ambient Glow -->
-    <div class="fixed inset-0 pointer-events-none z-0">
-        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-rose-600/10 blur-[140px] rounded-full"></div>
-    </div>
+{% block title %}Search Results - CineHub{% endblock %}
+{% block body_attrs %}data-active-nav="movies"{% endblock %}
 
-    <!-- Navigation Header -->
-    <header class="relative z-30 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between sticky top-0">
-        <div class="flex items-center gap-6">
-            <a href="/" class="text-2xl font-black tracking-tight text-white flex items-center gap-1">
-                <span class="text-rose-600">CINE</span>HUB
-            </a>
-            
-            <nav class="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-400">
-                <a href="/" class="hover:text-white transition">Movies</a>
-                <a href="/cinema-explorer" class="text-rose-400 hover:text-rose-300 flex items-center gap-1.5">
-                    <i class="fa-solid fa-compass text-[10px]"></i>
-                    <span>Cinemas</span>
-                </a>
-                <a href="/rewards" class="hover:text-white transition">Rewards</a>
-                <a href="/booking-history" class="hover:text-white transition">My Bookings</a>
-            </nav>
-        </div>
-
-        <div class="flex items-center gap-4">
+{% block header_right %}
             <!-- Search Form with Clickable Submit Icon -->
             <form action="/search" method="GET" class="relative">
                 <input name="q" 
                        value="{{ query }}" 
+                       aria-label="Search movies or genres"
                        placeholder="Search movies, genre..." 
-                       class="bg-slate-900/90 border border-slate-800 rounded-full px-4 py-2 pl-9 pr-8 text-xs text-slate-200 focus:outline-none focus:border-rose-500 w-48 sm:w-64 transition">
+                       class="bg-slate-900/90 border border-slate-800 rounded-full px-4 py-2 pl-9 pr-8 text-xs text-slate-200 focus:outline-none focus:border-rose-500 w-40 sm:w-64 transition">
                 <button type="submit"
                         aria-label="Submit search"
                         class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs transition p-1 cursor-pointer">
@@ -58,14 +27,9 @@
             <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden lg:inline-block">
                 Find Theaters
             </a>
-            <div id="auth-nav-slot" class="hidden md:block shrink-0"></div>
-            <button type="button" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="cinehub-mobile-drawer"
-                    class="md:hidden w-9 h-9 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 flex items-center justify-center cursor-pointer shrink-0">
-                <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
-            </button>
-        </div>
-    </header>
+{% endblock %}
 
+{% block content %}
     <!-- Main Content -->
     <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-8">
         
@@ -163,18 +127,8 @@
         {% endif %}
 
     </main>
+{% endblock %}
 
-    <footer class="bg-slate-950/90 border-t border-slate-900 py-7 px-6 mt-auto">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-            <span>© 2026 CineHub. All Rights Reserved.</span>
-            <nav class="flex gap-5 font-semibold" aria-label="Footer navigation">
-                <a href="/" class="hover:text-white transition">Movies</a>
-                <a href="/cinema-explorer" class="hover:text-white transition">Cinemas</a>
-                <a href="/rewards" class="hover:text-white transition">Rewards</a>
-                <a href="/booking-history" class="hover:text-white transition">Bookings</a>
-            </nav>
-        </div>
-    </footer>
+{% block scripts %}
     <script>document.addEventListener('DOMContentLoaded', () => CineHub.hydrateAuthNav());</script>
-</body>
-</html>
+{% endblock %}
