@@ -3,64 +3,211 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CineHub - Premium Cinema Experience</title>
+    <title>Sign In - CineHub</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #050505; color: #f8fafc; }
-        .glow-card { transition: transform 0.3s ease; }
-        .glow-card:hover { transform: translateY(-6px); box-shadow: 0 10px 30px -10px rgba(184, 0, 11, 0.4); }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+
+    <!-- Ambient Glow -->
+    <div class="fixed inset-0 pointer-events-none z-0">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-rose-600/15 blur-[130px] rounded-full"></div>
+    </div>
 
     <!-- Header -->
-    <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-900 sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
-        <a href="/" class="text-2xl font-black text-[#b8000b]"><i class="fa-solid fa-film"></i> CineHub</a>
-        <div class="flex items-center gap-4">
-            <a href="/rewards" class="text-amber-400 font-bold text-xs"><i class="fa-solid fa-trophy"></i> Rewards</a>
-            <a href="/admin" class="text-slate-300 text-xs"><i class="fa-solid fa-gear"></i> Admin</a>
-            <a href="/booking-history" class="text-slate-300 text-xs"><i class="fa-solid fa-clock-rotate-left"></i> History</a>
-        </div>
+    <header class="relative z-20 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between">
+        <a href="/" class="text-2xl font-black tracking-tight text-white flex items-center gap-1">
+            <span class="text-rose-600">CINE</span>HUB
+        </a>
+        <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-2">
+            <i class="fa-solid fa-arrow-left"></i> Back to Movies
+        </a>
     </header>
 
-    <!-- Hero -->
-    <section class="relative h-[80vh] flex items-center bg-[#050505]">
-        <img id="hero-bg" src="https://images.unsplash.com/photo-1534447677768-be436bb09401?w=1200&auto=format&fit=crop&q=80" class="absolute inset-0 w-full h-full object-cover opacity-40 blur-[2px]">
-        <div class="absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-transparent"></div>
-        <div class="relative z-10 max-w-7xl mx-auto px-6">
-            <div class="max-w-2xl space-y-4">
-                <h1 id="hero-title" class="text-6xl font-black text-white">Dune: Part Two</h1>
-                <p id="hero-desc" class="text-slate-400 text-sm">Paul Atreides unites with Chani and the Fremen while seeking revenge.</p>
-                <div class="flex gap-4 pt-4">
-                    <a id="hero-book-btn" href="/pick-showtime?movie_id=1" class="bg-[#b8000b] hover:bg-[#a0000a] text-white px-8 py-3 rounded-xl font-bold text-sm">BOOK NOW</a>
-                    <button class="bg-white/10 text-white px-8 py-3 rounded-xl font-bold text-sm border border-white/20">WATCH TRAILER</button>
+    <!-- Auth Card -->
+    <main class="relative z-10 flex-1 flex items-center justify-center p-6">
+        <div class="w-full max-w-md bg-slate-900/70 border border-slate-800/90 backdrop-blur-2xl rounded-3xl p-7 sm:p-8 shadow-2xl space-y-6">
+            <div class="text-center space-y-1.5">
+                <div class="w-12 h-12 rounded-2xl bg-rose-600/15 border border-rose-500/30 text-rose-500 flex items-center justify-center text-xl mx-auto mb-3">
+                    <i class="fa-solid fa-ticket"></i>
                 </div>
+                <h1 class="text-2xl font-black text-white" id="auth-heading">Welcome Back</h1>
+                <p class="text-xs text-slate-400" id="auth-subtitle">Sign in to lock seats, earn rewards, and access your digital passes.</p>
             </div>
-        </div>
-    </section>
 
-    <!-- Catalog -->
-    <main class="max-w-7xl mx-auto px-6 py-12">
-        <h2 class="text-2xl font-black mb-8">Now Showing Catalog</h2>
-        <div id="movie-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6"></div>
+            <!-- Tabs -->
+            <div class="grid grid-cols-2 bg-slate-950/90 p-1 rounded-2xl border border-slate-800">
+                <button type="button" id="tab-login" onclick="switchTab('login')"
+                        class="py-2.5 rounded-xl text-xs font-extrabold transition bg-rose-600 text-white cursor-pointer">
+                    Sign In
+                </button>
+                <button type="button" id="tab-register" onclick="switchTab('register')"
+                        class="py-2.5 rounded-xl text-xs font-extrabold transition text-slate-400 hover:text-white cursor-pointer">
+                    Create Account
+                </button>
+            </div>
+
+            <!-- Error Banner -->
+            <div id="auth-error" class="hidden bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs font-semibold rounded-xl px-4 py-3"></div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Email Address</label>
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="you@example.com"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-rose-500 transition">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Password</label>
+                    <div class="relative">
+                        <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter password"
+                               class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-xs text-white focus:outline-none focus:border-rose-500 transition">
+                        <button type="button" onclick="togglePw('login-password', this)" aria-label="Show password"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" id="login-submit"
+                        class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-3.5 rounded-2xl text-xs shadow-lg shadow-rose-950/50 transition cursor-pointer flex items-center justify-center gap-2">
+                    <span>Sign In</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Full Name</label>
+                    <input type="text" id="reg-name" required minlength="2" placeholder="e.g. Priya Sharma"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-rose-500 transition">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Email Address</label>
+                    <input type="email" id="reg-email" required autocomplete="email" placeholder="you@example.com"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-rose-500 transition">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Password (min 6 chars)</label>
+                    <div class="relative">
+                        <input type="password" id="reg-password" required minlength="6" autocomplete="new-password" placeholder="Create password"
+                               class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 pr-10 text-xs text-white focus:outline-none focus:border-rose-500 transition">
+                        <button type="button" onclick="togglePw('reg-password', this)" aria-label="Show password"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Referral Code <span class="text-slate-600 normal-case">(optional)</span></label>
+                    <input type="text" id="reg-ref" placeholder="CINEJOHN1"
+                           class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs font-mono uppercase text-amber-300 focus:outline-none focus:border-amber-500 transition">
+                </div>
+                <button type="submit" id="reg-submit"
+                        class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-3.5 rounded-2xl text-xs shadow-lg shadow-rose-950/50 transition cursor-pointer flex items-center justify-center gap-2">
+                    <span>Create Account & Earn +50 Pts</span>
+                    <i class="fa-solid fa-sparkles text-[10px]"></i>
+                </button>
+            </form>
+        </div>
     </main>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            fetch('/api/movies')
-                .then(r => r.json())
-                .then(movies => {
-                    const grid = document.getElementById('movie-grid');
-                    grid.innerHTML = movies.map(m => `
-                        <div class="bg-slate-900 p-3 rounded-2xl glow-card">
-                            <img src="${m.poster_url}" class="w-full aspect-[2/3] object-cover rounded-xl mb-3">
-                            <h4 class="font-bold text-sm truncate">${m.title}</h4>
-                            <a href="/pick-showtime?movie_id=${m.movie_id}" class="block mt-3 bg-[#b8000b] py-2 rounded-lg text-center text-xs font-bold">Book Tickets</a>
-                        </div>
-                    `).join('');
+        const params = new URLSearchParams(window.location.search);
+        const nextPath = params.get('next') || '/';
+        const safeNext = (nextPath.startsWith('/') && !nextPath.startsWith('//')) ? nextPath : '/';
+
+        function switchTab(mode) {
+            const isLogin = mode === 'login';
+            document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+            document.getElementById('register-form').classList.toggle('hidden', isLogin);
+            document.getElementById('tab-login').className = isLogin
+                ? 'py-2.5 rounded-xl text-xs font-extrabold transition bg-rose-600 text-white cursor-pointer'
+                : 'py-2.5 rounded-xl text-xs font-extrabold transition text-slate-400 hover:text-white cursor-pointer';
+            document.getElementById('tab-register').className = !isLogin
+                ? 'py-2.5 rounded-xl text-xs font-extrabold transition bg-rose-600 text-white cursor-pointer'
+                : 'py-2.5 rounded-xl text-xs font-extrabold transition text-slate-400 hover:text-white cursor-pointer';
+            document.getElementById('auth-heading').innerText = isLogin ? 'Welcome Back' : 'Join CineHub';
+            document.getElementById('auth-subtitle').innerText = isLogin
+                ? 'Sign in to lock seats, earn rewards, and access your digital passes.'
+                : 'Create your free account and start earning loyalty points instantly.';
+            hideError();
+        }
+
+        function showError(msg) {
+            const box = document.getElementById('auth-error');
+            box.innerText = msg;
+            box.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('auth-error').classList.add('hidden');
+        }
+
+        function togglePw(id, btn) {
+            const input = document.getElementById(id);
+            const isPw = input.type === 'password';
+            input.type = isPw ? 'text' : 'password';
+            btn.innerHTML = isPw ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            hideError();
+            const btn = document.getElementById('login-submit');
+            btn.disabled = true;
+            btn.innerText = 'Signing in...';
+            try {
+                const data = await CineHub.api('/api/auth/login', {
+                    method: 'POST',
+                    body: {
+                        email: document.getElementById('login-email').value.trim(),
+                        password: document.getElementById('login-password').value,
+                    },
                 });
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                CineHub.toast(`Welcome back, ${data.user.full_name}!`, 'success');
+                setTimeout(() => { window.location.href = safeNext; }, 350);
+            } catch (err) {
+                showError(err.message);
+                btn.disabled = false;
+                btn.innerHTML = '<span>Sign In</span><i class="fa-solid fa-arrow-right text-[10px]"></i>';
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            hideError();
+            const btn = document.getElementById('reg-submit');
+            btn.disabled = true;
+            btn.innerText = 'Creating account...';
+            try {
+                const data = await CineHub.api('/api/auth/register', {
+                    method: 'POST',
+                    body: {
+                        full_name: document.getElementById('reg-name').value.trim(),
+                        email: document.getElementById('reg-email').value.trim(),
+                        password: document.getElementById('reg-password').value,
+                        referral_code: document.getElementById('reg-ref').value.trim(),
+                    },
+                });
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                CineHub.toast(data.message || 'Account created! +50 welcome points added.', 'success');
+                setTimeout(() => { window.location.href = safeNext; }, 450);
+            } catch (err) {
+                showError(err.message);
+                btn.disabled = false;
+                btn.innerHTML = '<span>Create Account & Earn +50 Pts</span><i class="fa-solid fa-sparkles text-[10px]"></i>';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.location.pathname === '/register') switchTab('register');
         });
     </script>
 </body>

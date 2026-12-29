@@ -9,6 +9,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
     
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #080808; color: #f8fafc; }
@@ -26,9 +27,12 @@
             <a href="/" class="text-2xl font-black text-[#b8000b] flex items-center gap-2">
                 <i class="fa-solid fa-film"></i><span>CineHub</span>
             </a>
-            <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-2">
-                <i class="fa-solid fa-arrow-left"></i> Back to Home
-            </a>
+            <div class="flex items-center gap-4">
+                <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-left"></i> Back to Home
+                </a>
+                <div id="auth-nav-slot"></div>
+            </div>
         </div>
     </header>
 
@@ -86,11 +90,11 @@
             <!-- Filter Chips & Search Bar -->
             <div class="flex flex-col md:flex-row items-center justify-between gap-4 pt-2">
                 <div class="flex flex-wrap items-center gap-2 w-full md:w-auto overflow-x-auto no-scrollbar pb-2">
-                    <button onclick="setStarFilter('all')" class="filter-chip px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition cursor-pointer">All</button>
-                    <button onclick="setStarFilter('5')" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">5★</button>
-                    <button onclick="setStarFilter('4')" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">4★</button>
-                    <button onclick="setStarFilter('3')" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">3★</button>
-                    <button onclick="setStarFilter('verified')" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold text-xs transition cursor-pointer">✓ Verified</button>
+                    <button onclick="setStarFilter('all', this)" class="filter-chip px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition cursor-pointer">All</button>
+                    <button onclick="setStarFilter('5', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">5★</button>
+                    <button onclick="setStarFilter('4', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">4★</button>
+                    <button onclick="setStarFilter('3', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer">3★</button>
+                    <button onclick="setStarFilter('verified', this)" class="filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 font-bold text-xs transition cursor-pointer">✓ Verified</button>
                 </div>
 
                 <div class="flex items-center gap-3 w-full md:w-auto">
@@ -166,138 +170,124 @@
     <!-- Script -->
     <script>
         const urlParams = new URLSearchParams(window.location.search);
-        const movieId = parseInt(urlParams.get('movie_id')) || 1;
-        
+        const movieId = parseInt("{{ movie_id | default(0) }}", 10) || parseInt(urlParams.get('movie_id'), 10) || 1;
+
         let currentPage = 1;
         let currentStarFilter = 'all';
         let selectedRatingValue = 5;
         let searchTimeout = null;
+        let currentUser = null;
 
-        document.addEventListener('DOMContentLoaded', () => {
-            fetch(`/api/movies/${movieId}`)
-                .then(r => r.json())
-                .then(movie => {
-                    document.getElementById('m-title').innerText = movie.title;
-                    document.getElementById('m-genre').innerText = movie.genre;
-                    document.getElementById('m-desc').innerText = movie.description;
-                    document.getElementById('m-poster').src = movie.poster_url;
-                    document.getElementById('book-ticket-link').href = `/pick-showtime?movie_id=${movie.movie_id}`;
-                });
-
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await CineHub.hydrateAuthNav();
+            try {
+                const movie = await CineHub.api(`/api/movies/${movieId}`);
+                document.getElementById('m-title').innerText = movie.title;
+                document.getElementById('m-genre').innerText = `${movie.genre || 'Cinema'} • ${movie.duration || '2h 20m'} • ★ ${movie.rating ?? 'N/A'}`;
+                document.getElementById('m-desc').innerText = movie.description || 'Experience it live on the big screen at CineHub.';
+                document.getElementById('m-poster').src = movie.poster_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
+                document.getElementById('book-ticket-link').href = `/pick-showtime?movie_id=${movie.movie_id}`;
+                document.title = `${movie.title} - Reviews & Details - CineHub`;
+            } catch (err) {
+                document.getElementById('m-title').innerText = 'Movie Not Found';
+                document.getElementById('m-desc').innerText = err.message;
+                CineHub.toast(err.message, 'error');
+            }
             loadRatingSummary();
             loadReviews();
         });
 
-        function loadRatingSummary() {
-            fetch(`/api/movies/${movieId}/rating-summary`)
-                .then(r => r.json())
-                .then(data => {
-                    document.getElementById('summary-avg').innerText = data.average_rating;
-                    document.getElementById('summary-total').innerText = `${data.total_reviews} Reviews`;
-                    document.getElementById('summary-recommend').innerText = `${data.recommendation_percentage}% would recommend`;
-
-                    const max = Math.max(...Object.values(data.distribution), 1);
-                    for (let i = 1; i <= 5; i++) {
-                        const count = data.distribution[i] || 0;
-                        document.getElementById(`dist-cnt-${i}`).innerText = count;
-                        const pct = (count / max) * 100;
-                        document.getElementById(`dist-bar-${i}`).style.width = `${pct}%`;
-                    }
-                });
+        async function loadRatingSummary() {
+            try {
+                const data = await CineHub.api(`/api/movies/${movieId}/rating-summary`);
+                document.getElementById('summary-avg').innerText = data.average_rating;
+                document.getElementById('summary-total').innerText = `${data.total_reviews} Reviews`;
+                document.getElementById('summary-recommend').innerText = `${data.recommendation_percentage}% would recommend`;
+                const max = Math.max(...Object.values(data.distribution), 1);
+                for (let i = 1; i <= 5; i++) {
+                    const count = data.distribution[i] || 0;
+                    document.getElementById(`dist-cnt-${i}`).innerText = count;
+                    document.getElementById(`dist-bar-${i}`).style.width = `${(count / max) * 100}%`;
+                }
+            } catch (_) {}
         }
 
-        function loadReviews(reset = true) {
+        async function loadReviews(reset = true) {
             if (reset) currentPage = 1;
             const sort = document.getElementById('sort-select').value;
             const q = document.getElementById('search-reviews').value;
+            const container = document.getElementById('reviews-list');
 
-            fetch(`/api/movies/${movieId}/reviews?page=${currentPage}&limit=5&sort=${sort}&star=${currentStarFilter}&q=${encodeURIComponent(q)}`)
-                .then(r => r.json())
-                .then(data => {
-                    const container = document.getElementById('reviews-list');
-                    if (!data.reviews || data.reviews.length === 0) {
-                        container.innerHTML = `
-                            <div class="text-center py-12 space-y-3 bg-slate-950/40 rounded-2xl border border-slate-800">
-                                <i class="fa-solid fa-film text-3xl text-slate-600"></i>
-                                <h4 class="text-sm font-bold text-white">No reviews yet</h4>
-                                <p class="text-xs text-slate-400">Be the first person to share your experience!</p>
-                                <button onclick="openReviewModal()" class="mt-2 bg-amber-500 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs">Write the First Review</button>
-                            </div>`;
-                        document.getElementById('load-more-box').classList.add('hidden');
-                        return;
-                    }
+            try {
+                const data = await CineHub.api(`/api/movies/${movieId}/reviews?page=${currentPage}&limit=5&sort=${sort}&star=${currentStarFilter}&q=${encodeURIComponent(q)}`);
+                if (!data.reviews || data.reviews.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center py-12 space-y-3 bg-slate-950/40 rounded-2xl border border-slate-800">
+                            <i class="fa-solid fa-film text-3xl text-slate-600"></i>
+                            <h4 class="text-sm font-bold text-white">No reviews yet</h4>
+                            <p class="text-xs text-slate-400">Be the first person to share your experience!</p>
+                            <button onclick="openReviewModal()" class="mt-2 bg-amber-500 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs cursor-pointer">Write the First Review</button>
+                        </div>`;
+                    document.getElementById('load-more-box').classList.add('hidden');
+                    return;
+                }
 
-                    const html = data.reviews.map(r => {
-                        // Generate deterministic avatar initials
-                        const initials = r.full_name ? r.full_name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : 'CH';
-                        const reviewTextId = `review-txt-${r.review_id}`;
-
-                        return `
-                            <div class="bg-slate-950/60 p-5 rounded-2xl border border-slate-800/80 space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 text-white flex items-center justify-center font-black text-xs shadow-md">
-                                            ${initials}
-                                        </div>
-                                        <div>
-                                            <h4 class="font-extrabold text-sm text-white">${r.full_name}</h4>
-                                            <div class="flex items-center gap-2 mt-0.5">
-                                                <span class="text-amber-400 text-xs">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
-                                                ${r.is_verified ? '<span class="px-2 py-0.5 rounded-md bg-emerald-950 border border-emerald-800 text-emerald-400 text-[9px] font-black uppercase">✓ Verified Booking</span>' : ''}
-                                            </div>
+                const html = data.reviews.map(r => {
+                    const name = r.full_name || 'CineHub Viewer';
+                    const initials = name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'CH';
+                    const safeText = CineHub.escapeHtml(r.review_text);
+                    const safeName = CineHub.escapeHtml(name);
+                    const reviewTextId = `review-txt-${r.review_id}`;
+                    return `
+                        <div class="bg-slate-950/60 p-5 rounded-2xl border border-slate-800/80 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 text-white flex items-center justify-center font-black text-xs shadow-md">${CineHub.escapeHtml(initials)}</div>
+                                    <div>
+                                        <h4 class="font-extrabold text-sm text-white">${safeName}</h4>
+                                        <div class="flex items-center gap-2 mt-0.5">
+                                            <span class="text-amber-400 text-xs">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+                                            ${r.is_verified ? '<span class="px-2 py-0.5 rounded-md bg-emerald-950 border border-emerald-800 text-emerald-400 text-[9px] font-black uppercase">✓ Verified Booking</span>' : ''}
                                         </div>
                                     </div>
-                                    <span class="text-[10px] text-slate-500">${r.created_at || 'Recently'}</span>
                                 </div>
-
-                                <!-- Spoiler Protection Box -->
-                                ${r.is_spoiler ? `
-                                    <div class="bg-slate-900/80 p-3 rounded-xl border border-rose-900/40 space-y-2">
-                                        <div class="flex items-center justify-between text-[11px] text-rose-400 font-bold">
-                                            <span>⚠ Contains Spoilers</span>
-                                            <button onclick="revealSpoiler(${r.review_id})" id="reveal-btn-${r.review_id}" class="bg-rose-950 hover:bg-rose-900 px-3 py-1 rounded-lg text-white cursor-pointer transition">Reveal Review</button>
-                                        </div>
-                                        <p id="${reviewTextId}" class="text-xs text-slate-300 spoiler-blur">"${r.review_text}"</p>
-                                    </div>
-                                ` : `
-                                    <p class="text-xs text-slate-300 leading-relaxed pl-13">"${r.review_text}"</p>
-                                `}
-
-                                <div class="flex items-center justify-between pt-1">
-                                    <button onclick="reportReview(${r.review_id})" class="text-[10px] font-bold text-slate-500 hover:text-slate-300 cursor-pointer">Report</button>
-                                    <button onclick="markHelpful(${r.review_id})" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer">
-                                        <i class="fa-regular fa-thumbs-up text-rose-500"></i> Helpful (${r.helpful_count})
-                                    </button>
-                                </div>
+                                <span class="text-[10px] text-slate-500">${CineHub.escapeHtml((r.created_at || 'Recently').slice(0, 10))}</span>
                             </div>
-                        `;
-                    }).join('');
+                            ${r.is_spoiler ? `
+                                <div class="bg-slate-900/80 p-3 rounded-xl border border-rose-900/40 space-y-2">
+                                    <div class="flex items-center justify-between text-[11px] text-rose-400 font-bold">
+                                        <span>⚠ Contains Spoilers</span>
+                                        <button onclick="revealSpoiler(${r.review_id})" id="reveal-btn-${r.review_id}" class="bg-rose-950 hover:bg-rose-900 px-3 py-1 rounded-lg text-white cursor-pointer transition">Reveal Review</button>
+                                    </div>
+                                    <p id="${reviewTextId}" class="text-xs text-slate-300 spoiler-blur">"${safeText}"</p>
+                                </div>` : `
+                                <p class="text-xs text-slate-300 leading-relaxed">"${safeText}"</p>`}
+                            <div class="flex items-center justify-between pt-1">
+                                <button onclick="reportReview(${r.review_id})" class="text-[10px] font-bold text-slate-500 hover:text-slate-300 cursor-pointer">Report</button>
+                                <button onclick="markHelpful(${r.review_id})" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-regular fa-thumbs-up text-rose-500"></i> Helpful (${r.helpful_count})
+                                </button>
+                            </div>
+                        </div>`;
+                }).join('');
 
-                    if (reset) {
-                        container.innerHTML = html;
-                    } else {
-                        container.insertAdjacentHTML('beforeend', html);
-                    }
+                if (reset) container.innerHTML = html;
+                else container.insertAdjacentHTML('beforeend', html);
 
-                    if (data.has_more) {
-                        document.getElementById('load-more-box').classList.remove('hidden');
-                    } else {
-                        document.getElementById('load-more-box').classList.add('hidden');
-                    }
-                });
+                document.getElementById('load-more-box').classList.toggle('hidden', !data.has_more);
+            } catch (err) {
+                container.innerHTML = `<div class="text-center py-8 text-rose-400 text-xs">${CineHub.escapeHtml(err.message)}</div>`;
+            }
         }
 
-        function loadMoreReviews() {
-            currentPage++;
-            loadReviews(false);
-        }
+        function loadMoreReviews() { currentPage++; loadReviews(false); }
 
-        function setStarFilter(star) {
+        function setStarFilter(star, btn) {
             currentStarFilter = star;
-            document.querySelectorAll('.filter-chip').forEach(btn => {
-                btn.className = "filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer";
+            document.querySelectorAll('.filter-chip').forEach(b => {
+                b.className = 'filter-chip px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs transition cursor-pointer';
             });
-            event.target.className = "filter-chip px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition cursor-pointer";
+            if (btn) btn.className = 'filter-chip px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs transition cursor-pointer';
             loadReviews(true);
         }
 
@@ -307,87 +297,75 @@
         }
 
         function revealSpoiler(reviewId) {
-            const txt = document.getElementById(`review-txt-${reviewId}`);
-            const btn = document.getElementById(`reveal-btn-${reviewId}`);
-            txt.classList.remove('spoiler-blur');
-            txt.classList.add('spoiler-revealed');
-            btn.style.display = 'none';
+            document.getElementById(`review-txt-${reviewId}`).classList.replace('spoiler-blur', 'spoiler-revealed');
+            document.getElementById(`reveal-btn-${reviewId}`).style.display = 'none';
         }
 
-        function markHelpful(reviewId) {
-            const user = JSON.parse(localStorage.getItem('currentUser')) || { user_id: 1 };
-            fetch(`/api/reviews/${reviewId}/helpful`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ user_id: user.user_id })
-            })
-            .then(r => r.json())
-            .then(() => loadReviews(false));
+        async function markHelpful(reviewId) {
+            if (!currentUser) { CineHub.toast('Please sign in to vote.', 'warning'); CineHub.redirectToLogin(); return; }
+            try {
+                await CineHub.api(`/api/reviews/${reviewId}/helpful`, { method: 'POST' });
+                loadReviews(true);
+            } catch (err) { CineHub.toast(err.message, 'error'); }
         }
 
-        function reportReview(reviewId) {
-            const user = JSON.parse(localStorage.getItem('currentUser')) || { user_id: 1 };
-            const reason = prompt("Reason for reporting (Spam, Spoiler, Offensive):", "Spam");
+        async function reportReview(reviewId) {
+            if (!currentUser) { CineHub.toast('Please sign in to report a review.', 'warning'); CineHub.redirectToLogin(); return; }
+            const reason = prompt('Reason for reporting (Spam, Spoiler, Offensive):', 'Spam');
             if (!reason) return;
-            fetch(`/api/reviews/${reviewId}/report`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ user_id: user.user_id, reason: reason })
-            }).then(() => alert("Review reported to moderators. Thank you!"));
+            try {
+                await CineHub.api(`/api/reviews/${reviewId}/report`, { method: 'POST', body: { reason } });
+                CineHub.toast('Review reported to moderators.', 'info');
+            } catch (err) { CineHub.toast(err.message, 'error'); }
         }
 
-        // Modal interactions
-        function openReviewModal() { document.getElementById('review-modal').classList.remove('hidden'); }
+        function openReviewModal() {
+            if (!currentUser) {
+                CineHub.toast('Please sign in to write a review.', 'warning');
+                setTimeout(() => CineHub.redirectToLogin(window.location.pathname + window.location.search), 450);
+                return;
+            }
+            document.getElementById('review-modal').classList.remove('hidden');
+        }
         function closeReviewModal() { document.getElementById('review-modal').classList.add('hidden'); }
 
         function selectRating(val) {
             selectedRatingValue = val;
-            const labels = ["1/5 Poor", "2/5 Below Expectations", "3/5 Average", "4/5 Great Watch", "5/5 Masterpiece"];
-            document.getElementById('rating-text-label').innerText = labels[val-1];
+            const labels = ['1/5 Poor', '2/5 Below Expectations', '3/5 Average', '4/5 Great Watch', '5/5 Masterpiece'];
+            document.getElementById('rating-text-label').innerText = labels[val - 1];
             document.querySelectorAll('#star-rating-container i').forEach((star, idx) => {
-                if (idx < val) star.style.color = '#fbbf24';
-                else star.style.color = '#475569';
+                star.style.color = idx < val ? '#fbbf24' : '#475569';
             });
         }
 
         function hoverRating(val) {
             document.querySelectorAll('#star-rating-container i').forEach((star, idx) => {
-                if (idx < val) star.style.color = '#f59e0b';
-                else star.style.color = '#475569';
+                star.style.color = idx < val ? '#f59e0b' : '#475569';
             });
         }
 
         function updateCharCount() {
-            const len = document.getElementById('review-text-input').value.length;
-            document.getElementById('char-count').innerText = `${len} / 1000`;
+            document.getElementById('char-count').innerText = `${document.getElementById('review-text-input').value.length} / 1000`;
         }
 
-        function submitReview() {
-            const user = JSON.parse(localStorage.getItem('currentUser')) || { user_id: 1 };
+        async function submitReview() {
             const text = document.getElementById('review-text-input').value.trim();
             const isSpoiler = document.getElementById('spoiler-checkbox').checked;
-
-            if (text.length < 5) { alert('Review must be at least 5 characters long.'); return; }
-
-            fetch(`/api/movies/${movieId}/reviews`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    user_id: user.user_id,
-                    rating: selectedRatingValue,
-                    review_text: text,
-                    is_spoiler: isSpoiler
-                })
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data.error) { alert(data.error); return; }
-                alert("🎉 Review submitted successfully! CineHub reward points awarded.");
+            if (text.length < 5) { CineHub.toast('Review must be at least 5 characters.', 'warning'); return; }
+            try {
+                const res = await CineHub.api(`/api/movies/${movieId}/reviews`, {
+                    method: 'POST',
+                    body: { rating: selectedRatingValue, review_text: text, is_spoiler: isSpoiler },
+                });
+                CineHub.toast(`Review posted! +${res.points_awarded || 25} reward points earned.`, 'success');
                 closeReviewModal();
                 document.getElementById('review-text-input').value = '';
+                updateCharCount();
                 loadRatingSummary();
                 loadReviews(true);
-            });
+            } catch (err) {
+                CineHub.toast(err.message, 'error');
+            }
         }
     </script>
 </body>

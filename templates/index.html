@@ -6,6 +6,7 @@
     <title>CineHub - Premium Movie Experience</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 </head>
 <body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-rose-500 selection:text-white">
 
@@ -54,6 +55,7 @@
             <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden sm:inline-block">
                 Find Theaters
             </a>
+            <div id="auth-nav-slot" class="shrink-0"></div>
         </div>
     </header>
 
@@ -286,12 +288,12 @@
 
                     return `
                     <div class="shrink-0 w-48 sm:w-56 group cursor-pointer transition-transform duration-300 hover:-translate-y-1.5"
-                         onclick="window.location.href='/pick-showtime?movie_id=${m.movie_id}'">
+                         onclick="window.location.href='/movie/${m.movie_id}'">
                         
                         <!-- Poster Card with Bottom Overlay -->
                         <div class="relative overflow-hidden aspect-[2/3] rounded-2xl border border-slate-800 shadow-xl bg-slate-900 group-hover:border-slate-700 transition">
-                            <img src="${m.poster_url}" 
-                                 alt="${m.title}" 
+                            <img src="${CineHub.escapeHtml(m.poster_url)}" 
+                                 alt="${CineHub.escapeHtml(m.title)}" 
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                  onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';">
                             
@@ -300,26 +302,25 @@
                                 ${isUpcoming ? `
                                     <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
                                         <i class="fa-solid fa-thumbs-up text-[11px]"></i>
-                                        <span class="text-white">${votes}</span>
-                                        <span class="text-[10px] text-slate-400 font-medium">Likes</span>
+                                        <span class="text-white">${CineHub.escapeHtml(m.duration || 'Coming Soon')}</span>
                                     </div>
                                 ` : `
                                     <div class="flex items-center gap-1.5 text-xs font-bold text-rose-500">
                                         <i class="fa-solid fa-star text-[11px]"></i>
                                         <span class="text-white">${m.rating}/10</span>
-                                        <span class="text-[10px] text-slate-400 font-medium">${votes} Votes</span>
+                                        <span class="text-[10px] text-slate-400 font-medium">${CineHub.escapeHtml(m.duration || '')}</span>
                                     </div>
                                 `}
                             </div>
                         </div>
 
                         <!-- Details below Poster -->
-                        <div class="pt-2.5 px-0.5 space-y-0.5">
+                        <div class="pt-2.5 px-0.5 space-y-1">
                             <h3 class="font-bold text-sm sm:text-base text-white group-hover:text-rose-400 transition truncate leading-snug">
-                                ${m.title}
+                                ${CineHub.escapeHtml(m.title)}
                             </h3>
                             <p class="text-xs text-slate-400 font-medium truncate">
-                                ${m.genre || 'Action / Drama'}
+                                ${CineHub.escapeHtml(m.genre || 'Action / Drama')}
                             </p>
                         </div>
                     </div>
@@ -357,21 +358,21 @@
                 if (matches.length === 0) {
                     suggestionsBox.innerHTML = `
                         <div class="p-3 text-xs text-slate-400 text-center">
-                            Press <span class="text-white font-bold">Enter</span> to search for "${query}"
+                            Press <span class="text-white font-bold">Enter</span> to search for "${CineHub.escapeHtml(query)}"
                         </div>
                     `;
                 } else {
                     suggestionsBox.innerHTML = matches.map(m => `
-                        <a href="/pick-showtime?movie_id=${m.movie_id}" class="flex items-center gap-3 p-2.5 hover:bg-slate-900 transition text-left group">
-                            <img src="${m.poster_url}" class="w-8 h-12 object-cover rounded-md shrink-0 bg-slate-900" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';">
+                        <a href="/movie/${m.movie_id}" class="flex items-center gap-3 p-2.5 hover:bg-slate-900 transition text-left group">
+                            <img src="${CineHub.escapeHtml(m.poster_url)}" class="w-8 h-12 object-cover rounded-md shrink-0 bg-slate-900" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';">
                             <div class="overflow-hidden flex-1">
-                                <p class="text-xs font-bold text-white group-hover:text-rose-400 transition truncate">${m.title}</p>
-                                <p class="text-[10px] text-slate-400 truncate">${m.genre || 'Cinema'} • ★ ${m.rating}</p>
+                                <p class="text-xs font-bold text-white group-hover:text-rose-400 transition truncate">${CineHub.escapeHtml(m.title)}</p>
+                                <p class="text-[10px] text-slate-400 truncate">${CineHub.escapeHtml(m.genre || 'Cinema')} • ★ ${m.rating}</p>
                             </div>
                         </a>
                     `).join('') + `
                         <a href="/search?q=${encodeURIComponent(query)}" class="block p-2 text-center text-[11px] font-bold text-rose-500 hover:bg-slate-900 transition border-t border-slate-800/80">
-                            See all results for "${query}" →
+                            See all results for "${CineHub.escapeHtml(query)}" →
                         </a>
                     `;
                 }
@@ -469,6 +470,7 @@
         }
 
         window.onload = () => {
+            CineHub.hydrateAuthNav();
             setupHeroCarousel();
             loadMovies();
             setupLiveSearch();

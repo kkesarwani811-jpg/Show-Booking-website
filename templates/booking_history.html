@@ -5,36 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Booking History - CineHub</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class' }</script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #050505; color: #f8fafc; }
-        .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #030712; color: #f8fafc; }
+        .glass-card { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
     <!-- Header -->
-    <header class="bg-slate-950/80 backdrop-blur-md border-b border-slate-900 sticky top-0 z-50 px-6 py-4">
-        <div class="flex items-center justify-between max-w-[1200px] mx-auto">
-            <a href="/" class="text-2xl font-black text-[#b8000b] flex items-center gap-2">
-                <i class="fa-solid fa-film"></i><span>CineHub</span>
+    <header class="bg-[#030712]/80 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-50 px-6 py-4">
+        <div class="flex items-center justify-between max-w-[1200px] mx-auto gap-4">
+            <a href="/" class="text-2xl font-black tracking-tight text-white flex items-center gap-1">
+                <span class="text-rose-600">CINE</span>HUB
             </a>
-            <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-2">
-                <i class="fa-solid fa-arrow-left"></i> Back to Home
-            </a>
+            <div class="flex items-center gap-4">
+                <a href="/" class="text-xs font-bold text-slate-400 hover:text-white transition hidden sm:flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-left"></i> Movies
+                </a>
+                <a href="/rewards" class="text-xs font-bold text-amber-400 hover:text-amber-300 transition hidden sm:inline">Rewards</a>
+                <div id="auth-nav-slot"></div>
+            </div>
         </div>
     </header>
 
     <main class="max-w-[1000px] w-full mx-auto px-6 py-10 space-y-8 flex-1">
         <div>
-            <h1 class="text-2xl font-black text-white">Your Booking History</h1>
-            <p class="text-xs text-slate-400 mt-0.5">View your past movie tickets, digital passes, and order history</p>
+            <h1 class="text-2xl sm:text-3xl font-black text-white">Your Booking History</h1>
+            <p class="text-xs text-slate-400 mt-1">Private to your account — view digital QR passes or cancel active bookings.</p>
         </div>
 
         <div id="bookings-container" class="space-y-4">
-            <div class="text-center py-12 text-slate-500 font-bold text-xs">Loading booking history...</div>
+            <div class="text-center py-12 text-slate-500 font-bold text-xs animate-pulse">Loading booking history...</div>
         </div>
     </main>
 
@@ -43,42 +47,94 @@
     </footer>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const user = JSON.parse(localStorage.getItem('currentUser')) || { user_id: 1 };
+        let currentUser = null;
 
-            fetch(`/api/users/${user.user_id}/bookings`)
-                .then(r => r.json())
-                .then(bookings => {
-                    const container = document.getElementById('bookings-container');
-                    if (!bookings || bookings.length === 0) {
-                        container.innerHTML = `<div class="text-center py-12 text-slate-500 text-xs font-bold">No bookings found. Book a movie to see your history!</div>`;
-                        return;
-                    }
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await CineHub.hydrateAuthNav();
+            const container = document.getElementById('bookings-container');
+            if (!currentUser) {
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-10 text-center space-y-4">
+                        <div class="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-2xl mx-auto">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <h2 class="text-lg font-black text-white">Sign in to view your bookings</h2>
+                        <p class="text-xs text-slate-400 max-w-sm mx-auto">Your booking history and QR tickets are private to your account.</p>
+                        <a href="/login?next=/booking-history" class="inline-block bg-rose-600 hover:bg-rose-500 text-white font-black px-6 py-3 rounded-xl text-xs transition">Sign In / Register</a>
+                    </div>`;
+                return;
+            }
+            await loadBookings();
+        });
 
-                    container.innerHTML = bookings.map(b => `
-                        <div class="glass-card p-6 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
-                            <div class="flex items-center gap-5">
-                                <img src="${b.poster_url || 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&auto=format&fit=crop&q=80'}" class="w-16 h-24 object-cover rounded-xl shadow-md">
-                                <div class="space-y-1">
-                                    <span class="px-2 py-0.5 rounded-md bg-emerald-950 border border-emerald-800 text-emerald-400 text-[9px] font-black uppercase">${b.status}</span>
-                                    <h3 class="text-lg font-black text-white">${b.movie_title || 'Cinematic Screening'}</h3>
-                                    <p class="text-xs text-slate-400">${b.theater_name} • ${b.show_time}</p>
-                                    <p class="text-xs text-rose-400 font-bold">Seats: ${b.seats_booked}</p>
+        async function loadBookings() {
+            const container = document.getElementById('bookings-container');
+            try {
+                const bookings = await CineHub.api(`/api/users/${currentUser.user_id}/bookings`);
+                if (!bookings || bookings.length === 0) {
+                    container.innerHTML = `
+                        <div class="glass-card rounded-3xl p-10 text-center space-y-3">
+                            <i class="fa-solid fa-ticket text-3xl text-slate-600"></i>
+                            <h3 class="text-base font-black text-white">No bookings yet</h3>
+                            <p class="text-xs text-slate-400">Book your first screening to see your digital passes and earn loyalty points!</p>
+                            <a href="/" class="inline-block mt-2 bg-rose-600 hover:bg-rose-500 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition">Browse Movies</a>
+                        </div>`;
+                    return;
+                }
+
+                container.innerHTML = bookings.map(b => {
+                    const st = (b.status || 'PENDING').toUpperCase();
+                    const badgeCls = st === 'CONFIRMED'
+                        ? 'bg-emerald-950 border-emerald-800 text-emerald-400'
+                        : (st === 'CANCELLED' ? 'bg-rose-950 border-rose-800 text-rose-400' : 'bg-amber-950 border-amber-800 text-amber-400');
+                    const canCancel = st === 'CONFIRMED' || st === 'PENDING';
+                    return `
+                        <div class="glass-card p-5 sm:p-6 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-xl">
+                            <div class="flex items-center gap-4 min-w-0">
+                                <img src="${CineHub.escapeHtml(b.poster_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400')}"
+                                     class="w-16 h-24 object-cover rounded-xl shadow-md shrink-0 bg-slate-900"
+                                     onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400';">
+                                <div class="space-y-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-md border text-[9px] font-black uppercase ${badgeCls}">${CineHub.escapeHtml(st)}</span>
+                                        <span class="text-[10px] font-mono text-slate-500">CP-${b.booking_id}</span>
+                                    </div>
+                                    <h3 class="text-base sm:text-lg font-black text-white truncate">${CineHub.escapeHtml(b.movie_title || 'Cinematic Screening')}</h3>
+                                    <p class="text-xs text-slate-400">${CineHub.escapeHtml(b.theater_name)} • ${CineHub.escapeHtml(b.show_date || '')} ${CineHub.escapeHtml(b.show_time || '')}</p>
+                                    <p class="text-xs text-rose-400 font-bold">Seats: ${CineHub.escapeHtml(b.seats_booked)}</p>
                                 </div>
                             </div>
-                            <div class="flex flex-col items-end gap-3 w-full md:w-auto">
-                                <span class="text-lg font-black text-white">₹${b.total_amount}</span>
-                                <a href="/digital-ticket?booking_id=${b.booking_id}&seats=${encodeURIComponent(b.seats_booked)}&movie=${encodeURIComponent(b.movie_title || 'Movie')}" class="bg-[#b8000b] hover:bg-[#a0000a] text-white font-extrabold px-5 py-2.5 rounded-xl text-xs transition shadow-md text-center">
-                                    View Digital Pass & QR
-                                </a>
+                            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2.5 w-full md:w-auto shrink-0">
+                                <span class="text-lg font-black text-white">₹${Number(b.total_amount ?? 0)}</span>
+                                <div class="flex gap-2">
+                                    <a href="/digital-ticket?booking_id=${b.booking_id}"
+                                       class="bg-rose-600 hover:bg-rose-500 text-white font-extrabold px-4 py-2 rounded-xl text-xs transition shadow-md text-center">
+                                        View Ticket
+                                    </a>
+                                    ${canCancel ? `
+                                        <button type="button" onclick="cancelBooking(${b.booking_id})"
+                                                class="bg-slate-900 hover:bg-rose-950 border border-slate-700 hover:border-rose-700 text-slate-300 hover:text-rose-300 font-bold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer">
+                                            Cancel
+                                        </button>` : ''}
+                                </div>
                             </div>
-                        </div>
-                    `).join('');
-                })
-                .catch(err => {
-                    document.getElementById('bookings-container').innerHTML = `<div class="text-center py-12 text-rose-500 text-xs font-bold">Failed loading bookings.</div>`;
-                });
-        });
+                        </div>`;
+                }).join('');
+            } catch (err) {
+                container.innerHTML = `<div class="text-center py-12 text-rose-400 text-xs font-bold">${CineHub.escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        async function cancelBooking(bookingId) {
+            if (!confirm(`Cancel booking CP-${bookingId}? Your seats will be released.`)) return;
+            try {
+                await CineHub.api(`/api/bookings/${bookingId}/cancel`, { method: 'POST' });
+                CineHub.toast(`Booking CP-${bookingId} cancelled.`, 'success');
+                await loadBookings();
+            } catch (err) {
+                CineHub.toast(err.message, 'error');
+            }
+        }
     </script>
 </body>
 </html>

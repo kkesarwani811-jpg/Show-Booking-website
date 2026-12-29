@@ -6,6 +6,7 @@
     <title>Search Results - CineHub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 </head>
 <body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-rose-500 selection:text-white">
 
@@ -55,6 +56,7 @@
             <a href="/cinema-explorer" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-rose-950/40 transition shrink-0 hidden sm:inline-block">
                 Find Theaters
             </a>
+            <div id="auth-nav-slot" class="shrink-0"></div>
         </div>
     </header>
 
@@ -115,10 +117,16 @@
                             {{ m.genre or 'Action / Drama' }}
                         </p>
                     </div>
-                    <a href="/pick-showtime?movie_id={{ m.movie_id }}" 
-                       class="block text-center w-full mt-3 bg-slate-800 hover:bg-rose-600 text-white font-bold py-2 rounded-xl text-xs transition shadow-md">
-                        Book Tickets
-                    </a>
+                    <div class="flex gap-2 mt-3">
+                        <a href="/movie/{{ m.movie_id }}"
+                           class="flex-1 text-center bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2 rounded-xl text-xs transition">
+                            Details
+                        </a>
+                        <a href="/pick-showtime?movie_id={{ m.movie_id }}"
+                           class="flex-1 text-center bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 rounded-xl text-xs transition shadow-md">
+                            Book
+                        </a>
+                    </div>
                 </div>
             </div>
             {% endfor %}
@@ -149,5 +157,6 @@
         {% endif %}
 
     </main>
+    <script>document.addEventListener('DOMContentLoaded', () => CineHub.hydrateAuthNav());</script>
 </body>
 </html>

@@ -5,128 +5,214 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Digital Ticket & QR Pass - CineHub</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class' }</script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #050505; color: #f8fafc; }
-        .glass-pass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #030712; color: #f8fafc; }
+        .glass-pass { background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .ticket-notch { position: relative; }
+        .ticket-notch::before, .ticket-notch::after {
+            content: ''; position: absolute; top: 50%; transform: translateY(-50%);
+            width: 20px; height: 20px; border-radius: 9999px; background: #030712;
+        }
+        .ticket-notch::before { left: -34px; }
+        .ticket-notch::after { right: -34px; }
+        @media print {
+            body { background: white !important; color: #0f172a !important; }
+            .no-print { display: none !important; }
+            .glass-pass { background: white !important; border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+            #ticket-card { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+            #pass-title, #pass-seats, #pass-total, #pass-code { color: #0f172a !important; }
+        }
     </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-center p-6">
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
 
-    <div class="max-w-xl w-full glass-pass rounded-3xl p-8 shadow-2xl space-y-8 relative overflow-hidden">
-        
-        <!-- Success Header -->
+    <!-- Error / Unauthorized State -->
+    <div id="error-state" class="hidden max-w-md w-full glass-pass rounded-3xl p-8 text-center space-y-4">
+        <div class="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center text-2xl mx-auto">
+            <i class="fa-solid fa-lock"></i>
+        </div>
+        <h2 class="text-xl font-black text-white" id="error-title">Unable to Load Ticket</h2>
+        <p class="text-xs text-slate-400" id="error-desc">Please sign in to access your ticket.</p>
+        <div class="flex gap-3 pt-2">
+            <a href="/" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-xs">Home</a>
+            <a id="error-login-link" href="/login" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-xl text-xs">Sign In</a>
+        </div>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="loading-state" class="max-w-xl w-full glass-pass rounded-3xl p-8 text-center space-y-3">
+        <i class="fa-solid fa-spinner fa-spin text-2xl text-rose-500"></i>
+        <p class="text-xs text-slate-400 font-semibold">Loading your digital ticket...</p>
+    </div>
+
+    <!-- Ticket Pass -->
+    <div id="pass-wrapper" class="hidden max-w-xl w-full glass-pass rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 relative overflow-hidden">
+
+        <!-- Status Header -->
         <div class="text-center space-y-2">
-            <div class="w-16 h-16 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto text-2xl shadow-lg">
+            <div id="status-icon" class="w-14 h-14 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto text-2xl shadow-lg">
                 <i class="fa-solid fa-check"></i>
             </div>
-            <h2 class="text-2xl font-black text-white">Digital Pass & QR Generated</h2>
-            <p class="text-xs text-slate-400">Scan this QR code at the cinema entry gate and snack counter.</p>
+            <h2 class="text-2xl font-black text-white" id="status-heading">Digital Pass &amp; QR Ready</h2>
+            <p class="text-xs text-slate-400" id="status-subtext">Scan this QR code at the cinema entry gate and snack counter.</p>
         </div>
 
-        <!-- Movie & Seat Pass -->
-        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-4">
+        <!-- Movie & Seat Boarding Pass -->
+        <div id="ticket-card" class="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-5">
             <div class="flex items-center gap-4">
-                <img id="pass-poster" src="https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&auto=format&fit=crop&q=80" class="w-16 h-24 object-cover rounded-xl">
-                <div>
-                    <span class="text-rose-500 font-extrabold text-[10px] uppercase tracking-wider">IMAX Laser • Confirmed</span>
-                    <h3 id="pass-title" class="text-lg font-black text-white">Dune: Part Two</h3>
-                    <p id="pass-showtime" class="text-xs text-slate-400 mt-0.5">CineHub IMAX, Mumbai • 07:00 PM</p>
+                <img id="pass-poster" src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400" alt="Poster"
+                     class="w-16 h-24 object-cover rounded-xl border border-slate-700 shrink-0"
+                     onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400';">
+                <div class="min-w-0 space-y-1">
+                    <span id="pass-badge" class="text-rose-500 font-extrabold text-[10px] uppercase tracking-wider">Confirmed</span>
+                    <h3 id="pass-title" class="text-lg font-black text-white truncate">Movie</h3>
+                    <p id="pass-showtime" class="text-xs text-slate-400">Theater • Time</p>
+                    <p id="pass-date" class="text-[11px] text-slate-500">Show Date</p>
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-900 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-900 text-xs">
                 <div>
-                    <span class="text-slate-500 font-bold block">SEATS BOOKED</span>
-                    <span id="pass-seats" class="font-black text-white text-sm">F12, F13</span>
+                    <span class="text-slate-500 font-bold text-[10px] block">SEATS</span>
+                    <span id="pass-seats" class="font-black text-white text-sm">--</span>
                 </div>
                 <div>
-                    <span class="text-slate-500 font-bold block">BOOKING ID</span>
-                    <span id="pass-booking-id" class="font-black text-rose-400 text-sm">CP-1048</span>
+                    <span class="text-slate-500 font-bold text-[10px] block">BOOKING ID</span>
+                    <span id="pass-booking-id" class="font-black text-rose-400 text-sm">CP---</span>
+                </div>
+                <div>
+                    <span class="text-slate-500 font-bold text-[10px] block">TOTAL PAID</span>
+                    <span id="pass-total" class="font-black text-emerald-400 text-sm">₹0</span>
+                </div>
+                <div>
+                    <span class="text-slate-500 font-bold text-[10px] block">STATUS</span>
+                    <span id="pass-status" class="font-black text-emerald-400 text-xs uppercase">--</span>
                 </div>
             </div>
+
+            <!-- Perforated Tear Line -->
+            <div class="ticket-notch border-t border-dashed border-slate-700 my-1"></div>
 
             <!-- Entry QR Code -->
-            <div class="flex items-center justify-between pt-4 border-t border-slate-900">
-                <div class="space-y-1">
+            <div class="flex items-center justify-between gap-4">
+                <div class="space-y-1 min-w-0">
                     <span class="text-[10px] text-slate-400 font-bold block">EXPRESS CINEMA ENTRY</span>
-                    <span class="text-xs font-mono font-black text-white">SCAN AT TURNSTILE</span>
+                    <span id="pass-code" class="text-xs font-mono font-black text-white block truncate">--</span>
+                    <span id="pass-txn" class="text-[10px] text-slate-500 font-mono block truncate"></span>
                 </div>
-                <div class="bg-white p-2 rounded-xl shadow-lg">
+                <div class="bg-white p-2 rounded-xl shadow-lg shrink-0">
                     <img id="entry-qr" src="" alt="Entry QR Code" class="w-20 h-20">
                 </div>
             </div>
         </div>
 
-        <!-- FOOD ORDER PICKUP SECTION (If ordered) -->
-        <div id="food-section" class="bg-gradient-to-r from-amber-950/40 to-slate-950 p-6 rounded-2xl border border-amber-500/30 space-y-4 hidden">
+        <!-- Food Order Section -->
+        <div id="food-section" class="bg-gradient-to-r from-amber-950/40 to-slate-950 p-5 rounded-2xl border border-amber-500/30 space-y-3 hidden">
             <div class="flex items-center justify-between">
                 <div>
-                    <span class="px-2.5 py-1 rounded-md bg-amber-500 text-slate-950 font-black text-[9px] uppercase tracking-wider">🍿 SNACKS READY</span>
+                    <span class="px-2.5 py-0.5 rounded-md bg-amber-500 text-slate-950 font-black text-[9px] uppercase tracking-wider">🍿 SNACKS ORDER</span>
                     <h4 class="font-extrabold text-sm text-white mt-1">Pickup Counter C-03</h4>
                 </div>
-            </div>
-            <div id="food-items-list" class="space-y-2 pt-2 border-t border-amber-900/40 text-xs"></div>
-            <div class="flex items-center justify-between pt-3 border-t border-amber-900/40">
-                <div class="space-y-1">
-                    <span class="text-[10px] text-slate-400 font-bold block">FOOD QR CODE</span>
-                    <span class="text-xs font-mono font-black text-white">EXPRESS COUNTER PASS</span>
-                </div>
-                <div class="bg-white p-2 rounded-xl shadow-lg">
-                    <img id="food-qr" src="" alt="Food QR Code" class="w-20 h-20">
+                <div class="bg-white p-1.5 rounded-lg shadow">
+                    <img id="food-qr" src="" alt="Food QR Code" class="w-14 h-14">
                 </div>
             </div>
+            <div id="food-items-list" class="space-y-1.5 pt-2 border-t border-amber-900/40 text-xs"></div>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="flex gap-4 pt-2">
-            <a href="/booking-history" class="flex-1 bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold py-3.5 rounded-2xl text-xs text-center transition">
+        <!-- Actions -->
+        <div class="flex flex-wrap gap-3 pt-1 no-print">
+            <a href="/" class="flex-1 min-w-[110px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold py-3 rounded-2xl text-xs text-center transition">
+                Home
+            </a>
+            <a href="/booking-history" class="flex-1 min-w-[130px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold py-3 rounded-2xl text-xs text-center transition">
                 Booking History
             </a>
-            <button onclick="window.print()" class="flex-1 bg-[#b8000b] hover:bg-[#a0000a] text-white font-black py-3.5 rounded-2xl text-xs shadow-lg transition">
-                Print Pass
+            <button type="button" onclick="window.print()" class="flex-1 min-w-[120px] bg-rose-600 hover:bg-rose-500 text-white font-black py-3 rounded-2xl text-xs shadow-lg transition cursor-pointer">
+                <i class="fa-solid fa-print mr-1.5"></i>Print / Save PDF
             </button>
         </div>
     </div>
 
     <script>
         const urlParams = new URLSearchParams(window.location.search);
-        const bookingId = parseInt(urlParams.get('booking_id')) || 1;
-        const seats = urlParams.get('seats') || 'F12';
-        const movieTitle = urlParams.get('movie') || 'Dune: Part Two';
+        const bookingId = parseInt(urlParams.get('booking_id'), 10);
 
-        document.addEventListener('DOMContentLoaded', () => {
-            document.getElementById('pass-seats').innerText = seats;
-            document.getElementById('pass-booking-id').innerText = `CP-${bookingId}`;
-            document.getElementById('pass-title').innerText = movieTitle;
+        document.addEventListener('DOMContentLoaded', async () => {
+            const loading = document.getElementById('loading-state');
+            const errBox = document.getElementById('error-state');
+            const pass = document.getElementById('pass-wrapper');
 
-            // Generate Entry QR Code URL
-            document.getElementById('entry-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=CINEHUB-TICKET-${bookingId}`;
-            document.getElementById('food-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=CINEHUB-FOOD-${bookingId}`;
+            if (!bookingId) {
+                loading.classList.add('hidden');
+                document.getElementById('error-title').innerText = 'No Booking Specified';
+                document.getElementById('error-desc').innerText = 'Open your booking history to view any confirmed digital ticket.';
+                document.getElementById('error-login-link').href = '/booking-history';
+                document.getElementById('error-login-link').innerText = 'Booking History';
+                errBox.classList.remove('hidden');
+                return;
+            }
 
-            fetch(`/api/bookings/${bookingId}`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.movie_title) document.getElementById('pass-title').innerText = data.movie_title;
-                    if (data.poster_url) document.getElementById('pass-poster').src = data.poster_url;
-                    if (data.seats_booked) document.getElementById('pass-seats').innerText = data.seats_booked;
+            try {
+                const data = await CineHub.api(`/api/bookings/${bookingId}`);
+                loading.classList.add('hidden');
+                pass.classList.remove('hidden');
 
-                    if (data.food_orders && data.food_orders.length > 0) {
-                        const foodSec = document.getElementById('food-section');
-                        const foodList = document.getElementById('food-items-list');
-                        foodSec.classList.remove('hidden');
+                const status = (data.status || 'CONFIRMED').toUpperCase();
+                const isCancelled = status === 'CANCELLED';
+                const iconBox = document.getElementById('status-icon');
+                if (isCancelled) {
+                    iconBox.className = 'w-14 h-14 rounded-full bg-rose-950 border border-rose-500/40 text-rose-400 flex items-center justify-center mx-auto text-2xl';
+                    iconBox.innerHTML = '<i class="fa-solid fa-ban"></i>';
+                    document.getElementById('status-heading').innerText = 'Booking Cancelled';
+                    document.getElementById('status-subtext').innerText = 'This ticket is no longer valid for cinema entry.';
+                    document.getElementById('pass-status').className = 'font-black text-rose-400 text-xs uppercase';
+                }
 
-                        foodList.innerHTML = data.food_orders.map(fo => `
-                            <div class="flex justify-between items-center text-slate-200">
-                                <span class="font-bold">🍿 ${fo.item_name} ×${fo.quantity}</span>
-                                <span class="font-mono text-amber-400">₹${fo.total_price}</span>
-                            </div>
-                        `).join('');
-                    }
-                })
-                .catch(err => console.log("Loaded fallback ticket view."));
+                document.getElementById('pass-title').innerText = data.movie_title || 'CineHub Feature';
+                document.getElementById('pass-poster').src = data.poster_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400';
+                document.getElementById('pass-badge').innerText = `${data.screen_type || 'Standard'} • ${status}`;
+                document.getElementById('pass-showtime').innerText = `${data.theater_name || 'CineHub'} • ${data.show_time || ''}`;
+                document.getElementById('pass-date').innerText = data.show_date ? `Show Date: ${data.show_date}` : `Booked on: ${(data.created_at || '').slice(0, 10)}`;
+                document.getElementById('pass-seats').innerText = data.seats_booked || '--';
+                document.getElementById('pass-booking-id').innerText = `CP-${data.booking_id}`;
+                document.getElementById('pass-total').innerText = `₹${data.total_amount ?? 0}`;
+                document.getElementById('pass-status').innerText = status;
+                document.getElementById('pass-code').innerText = data.ticket_code || `CP-${data.booking_id}`;
+                document.getElementById('pass-txn').innerText = data.transaction_ref ? `Ref: ${data.transaction_ref} (${data.payment_method || 'PAID'})` : '';
+
+                const verifyUrl = `${window.location.origin}/api/tickets/verify/${encodeURIComponent(data.ticket_code || '')}`;
+                document.getElementById('entry-qr').src =
+                    `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(verifyUrl)}`;
+                document.getElementById('food-qr').src =
+                    `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent('FOOD-' + (data.ticket_code || bookingId))}`;
+
+                if (data.food_orders && data.food_orders.length > 0) {
+                    const foodSec = document.getElementById('food-section');
+                    foodSec.classList.remove('hidden');
+                    document.getElementById('food-items-list').innerHTML = data.food_orders.map(fo => `
+                        <div class="flex justify-between items-center text-slate-200">
+                            <span class="font-bold">${CineHub.escapeHtml(fo.item_name)} ×${fo.quantity}</span>
+                            <span class="font-mono text-amber-400">₹${fo.total_price}</span>
+                        </div>`).join('');
+                }
+            } catch (err) {
+                loading.classList.add('hidden');
+                errBox.classList.remove('hidden');
+                if (err.status === 401) {
+                    document.getElementById('error-title').innerText = 'Sign In Required';
+                    document.getElementById('error-desc').innerText = 'Please sign in to view your private digital ticket.';
+                    document.getElementById('error-login-link').href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+                } else {
+                    document.getElementById('error-title').innerText = err.status === 403 ? 'Access Denied' : 'Ticket Not Found';
+                    document.getElementById('error-desc').innerText = err.message;
+                    document.getElementById('error-login-link').href = '/booking-history';
+                    document.getElementById('error-login-link').innerText = 'My Bookings';
+                }
+            }
         });
     </script>
 </body>

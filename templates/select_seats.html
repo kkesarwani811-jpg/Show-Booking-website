@@ -4,27 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CineHub - 3D Cinema Seat Selection</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Anime.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
 
     <style>
-        /* Cinema Screen Glow */
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
         .curved-screen {
             border-radius: 50% / 18%;
             border-bottom-left-radius: 50% 28%;
             border-bottom-right-radius: 50% 28%;
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(148, 163, 184, 0.4) 70%, rgba(15, 23, 42, 0.05) 100%);
-            box-shadow: 
+            box-shadow:
                 0 15px 40px -5px rgba(225, 29, 72, 0.4),
                 0 40px 80px 10px rgba(56, 189, 248, 0.2),
                 inset 0 -6px 15px rgba(0, 0, 0, 0.8);
         }
-
-        /* 3D Seat Styles */
         .seat-btn {
             position: relative;
             outline: none !important;
@@ -32,36 +28,24 @@
             user-select: none;
             cursor: pointer;
         }
-
         .seat-btn .cushion-back {
             background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
             box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.15), 0 4px 6px rgba(0,0,0,0.5);
             border-radius: 6px 6px 3px 3px;
             pointer-events: none;
         }
-
         .seat-btn .cushion-base {
             background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
             box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 3px 5px rgba(0,0,0,0.6);
             border-radius: 2px 2px 5px 5px;
             pointer-events: none;
         }
-
-        /* Hover on Available */
-        .seat-btn.available:hover {
-            transform: translateY(-5px) scale(1.18) !important;
-            z-index: 30;
-        }
+        .seat-btn.available:hover { transform: translateY(-5px) scale(1.18) !important; z-index: 30; }
         .seat-btn.available:hover .cushion-back {
             background: linear-gradient(180deg, #475569 0%, #334155 100%) !important;
             box-shadow: 0 0 15px rgba(225, 29, 72, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.3) !important;
         }
-
-        /* Selected State */
-        .seat-btn.selected {
-            transform: translateY(-4px) scale(1.15) !important;
-            z-index: 20;
-        }
+        .seat-btn.selected { transform: translateY(-4px) scale(1.15) !important; z-index: 20; }
         .seat-btn.selected .cushion-back {
             background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%) !important;
             box-shadow: 0 0 22px rgba(244, 63, 94, 0.95), inset 0 2px 4px rgba(255, 255, 255, 0.5) !important;
@@ -69,22 +53,33 @@
         .seat-btn.selected .cushion-base {
             background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%) !important;
         }
-
-        /* Occupied State */
         .seat-btn.occupied {
-            opacity: 0.18;
+            opacity: 0.2;
             cursor: not-allowed !important;
             pointer-events: none;
             filter: grayscale(1);
         }
-
-        /* Premium State Glow & Accent */
+        .seat-btn.locked-other {
+            cursor: not-allowed !important;
+            pointer-events: none;
+        }
+        .seat-btn.locked-other .cushion-back {
+            background: linear-gradient(180deg, #92400e 0%, #451a03 100%) !important;
+            border: 1px solid rgba(251, 191, 36, 0.6);
+        }
+        .seat-btn.locked-other .cushion-base {
+            background: #78350f !important;
+        }
         .seat-btn.premium .cushion-back {
             border-top: 2px solid rgba(251, 191, 36, 0.85);
         }
+        .seat-btn:focus-visible {
+            box-shadow: 0 0 0 2px #f43f5e;
+            border-radius: 6px;
+        }
     </style>
 </head>
-<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-rose-500 selection:text-white">
+<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
 
     <!-- Ambient Cinema Background Gradient -->
     <div class="fixed inset-0 pointer-events-none z-0">
@@ -92,67 +87,90 @@
     </div>
 
     <!-- Header Navigation -->
-    <header class="relative z-20 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-6">
-            <a href="/pick-showtime" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition group">
+    <header class="relative z-20 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4 sm:gap-6 min-w-0">
+            <a id="back-link" href="/" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition group shrink-0">
                 <i class="fa-solid fa-arrow-left transition-transform group-hover:-translate-x-1"></i>
-                <span>Back</span>
+                <span class="hidden sm:inline">Showtimes</span>
             </a>
-            <div class="h-4 w-px bg-slate-800"></div>
-            <div>
-                <h1 id="movie-header-title" class="font-bold text-sm tracking-wide text-white flex items-center gap-2">
-                    <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-                    <span id="title-text">CineHub Cinema</span>
+            <div class="h-4 w-px bg-slate-800 shrink-0"></div>
+            <div class="min-w-0">
+                <h1 class="font-bold text-sm tracking-wide text-white flex items-center gap-2 truncate">
+                    <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                    <span id="title-text" class="truncate">Loading Movie...</span>
                 </h1>
-                <p id="movie-header-subtitle" class="text-[11px] text-slate-400 font-medium">CineHub IMAX Luxe • Audi 1</p>
+                <p id="movie-header-subtitle" class="text-[11px] text-slate-400 font-medium truncate">Fetching showtime details...</p>
             </div>
         </div>
 
-        <button onclick="clearSelectedSeats()" class="text-xs bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white px-3 py-2 rounded-xl transition font-medium">
-            Clear Selection
-        </button>
+        <div class="flex items-center gap-2.5 shrink-0">
+            <div id="lock-timer-badge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-black">
+                <i class="fa-regular fa-clock"></i>
+                <span id="lock-timer-text">07:00</span>
+            </div>
+            <button type="button" onclick="clearSelectedSeats()" class="text-xs bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white px-3 py-2 rounded-xl transition font-medium cursor-pointer">
+                Clear
+            </button>
+            <div id="auth-nav-slot"></div>
+        </div>
     </header>
 
     <!-- Main Seat Booking Workspace -->
     <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8 flex flex-col lg:flex-row gap-8 items-start">
-        
+
         <!-- Left / Center: 3D Cinema Theater Canvas -->
-        <section class="flex-1 w-full flex flex-col items-center justify-start bg-slate-950/40 border border-slate-800/60 rounded-3xl p-6 md:p-8 backdrop-blur-md relative min-h-[640px]">
-            
-            <div class="mb-6 flex items-center gap-2 bg-slate-900/80 border border-slate-800 px-4 py-1.5 rounded-full text-[11px] font-medium text-slate-400">
+        <section class="flex-1 w-full flex flex-col items-center justify-start bg-slate-950/40 border border-slate-800/60 rounded-3xl p-5 md:p-8 backdrop-blur-md relative min-h-[600px] overflow-hidden">
+
+            <div class="mb-5 flex flex-wrap items-center justify-center gap-2 bg-slate-900/80 border border-slate-800 px-4 py-1.5 rounded-full text-[11px] font-medium text-slate-400">
                 <i class="fa-regular fa-hand-pointer text-rose-500"></i>
-                <span>Click any seat to select / deselect • Max 8 seats</span>
+                <span>Live availability • Click to select • Max 8 seats</span>
+                <button type="button" onclick="refreshSeatAvailability(true)" title="Refresh live seats"
+                        class="ml-1 text-rose-400 hover:text-rose-300 cursor-pointer">
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
             </div>
 
-            <!-- Cinema Screen -->
-            <div class="w-full flex flex-col items-center mb-12 relative">
-                <div class="curved-screen w-[380px] sm:w-[480px] md:w-[580px] h-10 flex items-center justify-center shadow-2xl relative overflow-hidden">
-                    <div class="absolute inset-x-0 top-0 h-1 bg-white/70 blur-[1px]"></div>
-                    <span class="text-[10px] sm:text-xs font-black tracking-[0.35em] text-slate-900/70 uppercase">Cinema 4DX Laser Screen</span>
+            <!-- Hover Tooltip -->
+            <div id="seat-tooltip" class="hidden fixed z-50 pointer-events-none px-2.5 py-1 rounded-lg bg-slate-950 border border-rose-500/40 text-[10px] font-bold text-white shadow-xl whitespace-nowrap"></div>
+
+            <!-- Scrollable Screen + Seat Grid Wrapper for Mobile -->
+            <div class="w-full overflow-x-auto pb-4">
+                <div class="min-w-[520px] flex flex-col items-center">
+                    <!-- Cinema Screen -->
+                    <div class="w-full flex flex-col items-center mb-10 relative">
+                        <div class="curved-screen w-[420px] sm:w-[480px] md:w-[560px] h-10 flex items-center justify-center shadow-2xl relative overflow-hidden">
+                            <div class="absolute inset-x-0 top-0 h-1 bg-white/70 blur-[1px]"></div>
+                            <span id="screen-label" class="text-[10px] sm:text-xs font-black tracking-[0.35em] text-slate-900/70 uppercase">IMAX Laser Screen</span>
+                        </div>
+                        <div class="text-[10px] tracking-widest text-slate-500 font-semibold uppercase mt-3">Audi Perspective • Front</div>
+                    </div>
+
+                    <!-- Seat Layout Container -->
+                    <div id="seats-grid-container" class="flex flex-col items-center gap-3 pt-1 pb-4">
+                        <div class="text-xs text-slate-500 py-12 animate-pulse">Loading live seat map...</div>
+                    </div>
                 </div>
-                <div class="text-[10px] tracking-widest text-slate-500 font-semibold uppercase mt-3">Audi Perspective</div>
-            </div>
-
-            <!-- Seat Layout Container -->
-            <div id="seats-grid-container" class="flex flex-col items-center gap-3.5 pt-2 pb-6">
-                <!-- Dynamically generated seat rows -->
             </div>
 
             <!-- Legend Bar -->
-            <div class="mt-auto pt-6 border-t border-slate-900/80 w-full flex flex-wrap items-center justify-center gap-6 sm:gap-8 text-xs font-medium text-slate-400">
-                <div class="flex items-center gap-2.5">
+            <div class="mt-auto pt-5 border-t border-slate-900/80 w-full flex flex-wrap items-center justify-center gap-5 sm:gap-7 text-xs font-medium text-slate-400">
+                <div class="flex items-center gap-2">
                     <div class="w-4 h-4 rounded bg-slate-800 border border-slate-700"></div>
                     <span>Available</span>
                 </div>
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2">
                     <div class="w-4 h-4 rounded bg-rose-600 shadow-[0_0_10px_rgba(225,29,72,0.8)] border border-rose-400"></div>
                     <span>Selected</span>
                 </div>
-                <div class="flex items-center gap-2.5">
-                    <div class="w-4 h-4 rounded bg-slate-900 border border-slate-800 opacity-20"></div>
-                    <span>Occupied</span>
+                <div class="flex items-center gap-2">
+                    <div class="w-4 h-4 rounded bg-amber-900 border border-amber-500/60"></div>
+                    <span>Held by Others</span>
                 </div>
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                    <div class="w-4 h-4 rounded bg-slate-900 border border-slate-800 opacity-30"></div>
+                    <span>Booked</span>
+                </div>
+                <div class="flex items-center gap-2">
                     <div class="w-4 h-4 rounded bg-slate-800 border-t-2 border-amber-400"></div>
                     <span>Premium (₹450)</span>
                 </div>
@@ -160,25 +178,28 @@
         </section>
 
         <!-- Right Side: Booking Summary -->
-        <aside class="w-full lg:w-96 bg-slate-900/60 border border-slate-800/80 backdrop-blur-2xl rounded-3xl p-6 sm:p-7 shadow-2xl flex flex-col justify-between self-stretch sticky top-6">
+        <aside class="w-full lg:w-96 bg-slate-900/60 border border-slate-800/80 backdrop-blur-2xl rounded-3xl p-6 sm:p-7 shadow-2xl flex flex-col justify-between self-stretch lg:sticky lg:top-6">
             <div>
                 <div class="flex items-center justify-between pb-5 border-b border-slate-800/80">
-                    <div>
-                        <span class="text-[10px] font-black tracking-widest text-rose-500 uppercase">Selected Experience</span>
-                        <h3 id="summary-movie-title" class="font-bold text-lg text-white">Movie Title</h3>
-                        <p id="summary-theater-info" class="text-xs text-slate-400 mt-0.5">CineHub IMAX • 07:00 PM</p>
+                    <div class="min-w-0 pr-2">
+                        <span class="text-[10px] font-black tracking-widest text-rose-500 uppercase">Step 2 of 4 • Seats</span>
+                        <h3 id="summary-movie-title" class="font-bold text-lg text-white truncate">Loading...</h3>
+                        <p id="summary-theater-info" class="text-xs text-slate-400 mt-0.5 truncate">Fetching theater...</p>
                     </div>
-                    <div class="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500">
+                    <div class="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shrink-0">
                         <i class="fa-solid fa-film"></i>
                     </div>
                 </div>
+
+                <!-- Live Conflict Notice -->
+                <div id="seat-status-banner" class="hidden mt-4 rounded-2xl bg-rose-950/70 border border-rose-500/40 p-3 text-[11px] font-semibold text-rose-200"></div>
 
                 <div class="py-5">
                     <div class="flex justify-between items-center mb-3">
                         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Selected Seats</span>
                         <span id="selected-count-badge" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">0</span>
                     </div>
-                    
+
                     <div id="selected-seats-list" class="flex flex-wrap gap-2 min-h-[52px] p-2.5 bg-slate-950/60 rounded-2xl border border-slate-800/60 items-center">
                         <span class="text-xs text-slate-500 italic px-2">No seats selected yet</span>
                     </div>
@@ -194,66 +215,122 @@
                         <span id="fee-amount" class="text-slate-200 font-medium">₹0</span>
                     </div>
                     <div class="flex justify-between text-slate-400">
-                        <span>3D Glasses & Surcharge</span>
-                        <span class="text-emerald-400 font-medium">FREE</span>
+                        <span>Seat Hold Duration</span>
+                        <span class="text-amber-400 font-semibold">7 minutes</span>
                     </div>
                 </div>
             </div>
 
-            <div class="pt-6 border-t border-slate-800/80">
-                <div class="flex items-baseline justify-between mb-5">
+            <div class="pt-6 border-t border-slate-800/80 space-y-2.5">
+                <div class="flex items-baseline justify-between mb-3">
                     <div>
-                        <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400">Total Payable</span>
+                        <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400">Tickets Subtotal</span>
                         <div class="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-baseline">
                             <span>₹</span>
                             <span id="total-price-display">0</span>
                         </div>
                     </div>
-                    <span class="text-[10px] text-slate-500 font-medium">All taxes included</span>
+                    <span class="text-[10px] text-slate-500 font-medium">Server-verified at pay</span>
                 </div>
 
-                <button id="checkout-btn" onclick="proceedToCheckout()" disabled class="w-full bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold py-4 rounded-2xl shadow-xl transition duration-300 flex items-center justify-center gap-2 group">
-                    <span>Continue to Payment</span>
+                <button id="checkout-btn" type="button" onclick="lockAndContinue('/food-snacks')" disabled
+                        class="w-full bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold py-4 rounded-2xl shadow-xl transition duration-300 flex items-center justify-center gap-2 group cursor-pointer">
+                    <span>Lock Seats & Add Snacks</span>
                     <i class="fa-solid fa-arrow-right text-xs transition-transform group-hover:translate-x-1"></i>
+                </button>
+                <button id="skip-snacks-btn" type="button" onclick="lockAndContinue('/payment')" disabled
+                        class="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition cursor-pointer">
+                    Skip Snacks → Go to Payment
                 </button>
             </div>
         </aside>
     </main>
 
-    <!-- Core Script -->
     <script>
-        const SEAT_TIERS = {
-            A: { type: 'Standard', price: 300, count: 8 },
-            B: { type: 'Standard', price: 300, count: 10 },
-            C: { type: 'Executive', price: 380, count: 10 },
-            D: { type: 'Executive', price: 380, count: 12 },
-            E: { type: 'Premium', price: 450, count: 12 },
-            F: { type: 'Premium', price: 450, count: 10 }
-        };
-
-        const OCCUPIED_SEATS = ['A3', 'B5', 'B6', 'C7', 'D2', 'D3', 'E6', 'E7', 'F4'];
-        let selectedSeats = new Map();
-
         const urlParams = new URLSearchParams(window.location.search);
-        const movieId = urlParams.get('movie_id') || 1;
-        const showtimeId = urlParams.get('showtime_id') || 1;
+        let movieId = parseInt(urlParams.get('movie_id'), 10) || 1;
+        const showtimeId = parseInt(urlParams.get('showtime_id'), 10) || 1;
+
+        let seatTiers = {};
+        let feePerSeat = 20;
+        let bookedSeats = new Set();
+        let lockedOtherSeats = new Set();
+        let selectedSeats = new Map();
+        let currentUser = null;
+        let countdownInterval = null;
+        let pollInterval = null;
 
         async function initPage() {
-            loadMovieDetails();
-            generateSeats();
+            currentUser = await CineHub.hydrateAuthNav();
+            document.getElementById('back-link').href = `/pick-showtime?movie_id=${movieId}`;
+            await loadShowtimeDetails();
+            await refreshSeatAvailability(false);
+            // Poll live seat availability every 15s
+            pollInterval = setInterval(() => refreshSeatAvailability(false), 15000);
         }
 
-        async function loadMovieDetails() {
+        async function loadShowtimeDetails() {
             try {
-                const res = await fetch(`/api/movies/${movieId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    document.getElementById('title-text').innerText = data.title || "Cinema Selection";
-                    document.getElementById('summary-movie-title').innerText = data.title || "Cinema Selection";
+                const st = await CineHub.api(`/api/showtimes/${showtimeId}`);
+                if (st.movie_id) {
+                    movieId = st.movie_id;
+                    document.getElementById('back-link').href = `/pick-showtime?movie_id=${movieId}`;
                 }
+                const title = st.movie_title || 'Selected Feature';
+                document.getElementById('title-text').innerText = title;
+                document.getElementById('summary-movie-title').innerText = title;
+                const dLabel = CineHub.formatDateChip(st.show_date);
+                document.getElementById('movie-header-subtitle').innerText =
+                    `${st.theater_name || 'CineHub'} • ${st.screen_type || 'Standard'} • ${dLabel.label} ${st.show_time || ''}`;
+                document.getElementById('summary-theater-info').innerText =
+                    `${st.theater_name || 'CineHub'} • ${st.show_time || ''}`;
+                document.getElementById('screen-label').innerText = `${st.screen_type || 'CINEMA'} SCREEN`;
             } catch (err) {
-                document.getElementById('title-text').innerText = "Selected Feature";
-                document.getElementById('summary-movie-title').innerText = "Selected Feature";
+                CineHub.toast(err.message || 'Could not load showtime details.', 'error');
+                document.getElementById('title-text').innerText = 'Showtime Unavailable';
+            }
+        }
+
+        async function refreshSeatAvailability(manualToast = false) {
+            try {
+                const uidQuery = currentUser ? `?user_id=${currentUser.user_id}` : '';
+                const data = await CineHub.api(`/api/showtimes/${showtimeId}/seats${uidQuery}`);
+
+                seatTiers = data.seat_tiers || {};
+                feePerSeat = Number(data.convenience_fee_per_seat ?? 20);
+                bookedSeats = new Set((data.booked_seats || []).map(s => s.toUpperCase()));
+                lockedOtherSeats = new Set((data.locked_seats || []).map(s => s.toUpperCase()));
+
+                // Remove any locally selected seats that were just taken or locked by someone else
+                const removed = [];
+                for (const seat of [...selectedSeats.keys()]) {
+                    if (bookedSeats.has(seat) || lockedOtherSeats.has(seat)) {
+                        selectedSeats.delete(seat);
+                        removed.push(seat);
+                    }
+                }
+                if (removed.length > 0) {
+                    showConflictBanner(`Seat(s) ${removed.join(', ')} were just taken by another viewer and removed from your selection.`);
+                }
+
+                // Restore active locks held by this user on initial load (only if user hasn't picked anything yet)
+                if (selectedSeats.size === 0 && Array.isArray(data.my_locked_seats) && data.my_locked_seats.length > 0) {
+                    data.my_locked_seats.forEach(seat => {
+                        const row = seat[0];
+                        if (seatTiers[row] && !bookedSeats.has(seat)) {
+                            selectedSeats.set(seat, { price: Number(seatTiers[row].price), type: seatTiers[row].type, row });
+                        }
+                    });
+                    if (data.my_lock_expires_at) startCountdown(data.my_lock_expires_at);
+                }
+
+                generateSeats();
+                updateBookingSummary();
+                if (manualToast) CineHub.toast('Live seat availability updated.', 'success', 2000);
+            } catch (err) {
+                document.getElementById('seats-grid-container').innerHTML =
+                    `<div class="text-xs text-rose-400 font-bold py-10">Failed to load seat map: ${CineHub.escapeHtml(err.message)}</div>`;
+                if (manualToast) CineHub.toast(err.message, 'error');
             }
         }
 
@@ -261,10 +338,19 @@
             const container = document.getElementById('seats-grid-container');
             container.innerHTML = '';
 
-            Object.keys(SEAT_TIERS).forEach((row) => {
-                const config = SEAT_TIERS[row];
+            let lastTier = null;
+            Object.keys(seatTiers).forEach((row) => {
+                const config = seatTiers[row];
+                if (config.type !== lastTier) {
+                    const tierBanner = document.createElement('div');
+                    tierBanner.className = 'w-full text-center pt-2 pb-0.5';
+                    tierBanner.innerHTML = `<span class="text-[10px] font-extrabold uppercase tracking-[0.2em] ${config.type === 'Premium' ? 'text-amber-400' : 'text-slate-500'}">${CineHub.escapeHtml(config.type)} • ₹${config.price}</span>`;
+                    container.appendChild(tierBanner);
+                    lastTier = config.type;
+                }
+
                 const rowDiv = document.createElement('div');
-                rowDiv.className = 'flex items-center justify-center gap-2 sm:gap-3 my-0.5';
+                rowDiv.className = 'flex items-center justify-center gap-2 sm:gap-3';
 
                 const leftLabel = document.createElement('span');
                 leftLabel.className = 'text-[11px] font-bold text-slate-600 w-4 text-center select-none';
@@ -274,57 +360,93 @@
                 const seatsRow = document.createElement('div');
                 seatsRow.className = 'flex items-center gap-2 sm:gap-2.5';
 
-                const totalInRow = config.count;
+                const totalInRow = Number(config.count);
                 for (let i = 1; i <= totalInRow; i++) {
                     const seatId = `${row}${i}`;
-                    const isOccupied = OCCUPIED_SEATS.includes(seatId);
+                    const isBooked = bookedSeats.has(seatId);
+                    const isLockedOther = lockedOtherSeats.has(seatId);
+                    const isSelected = selectedSeats.has(seatId);
                     const isPremium = config.type === 'Premium';
 
-                    const offsetFromCenter = (i - (totalInRow + 1) / 2);
-                    const curveAngle = offsetFromCenter * 2.8;
+                    const offsetFromCenter = i - (totalInRow + 1) / 2;
+                    const curveAngle = offsetFromCenter * 2.5;
 
                     const seatBtn = document.createElement('button');
                     seatBtn.type = 'button';
                     seatBtn.id = `seat-${seatId}`;
-                    seatBtn.className = `seat-btn ${isOccupied ? 'occupied' : 'available'} ${isPremium ? 'premium' : ''} flex flex-col items-center w-7 h-7 sm:w-8 sm:h-8 p-0 bg-transparent border-0`;
+                    const stateClass = isBooked ? 'occupied' : (isLockedOther ? 'locked-other' : (isSelected ? 'selected' : 'available'));
+                    seatBtn.className = `seat-btn ${stateClass} ${isPremium ? 'premium' : ''} flex flex-col items-center w-7 h-7 sm:w-8 sm:h-8 p-0 bg-transparent border-0`;
                     seatBtn.style.transform = `rotate(${curveAngle}deg)`;
-
+                    seatBtn.setAttribute('aria-label', `Seat ${seatId}, ${config.type}, ₹${config.price}, ${stateClass}`);
                     seatBtn.innerHTML = `
                         <div class="cushion-back w-full h-[65%] mb-[2px]"></div>
                         <div class="cushion-base w-[88%] h-[35%]"></div>
                     `;
 
-                    if (!isOccupied) {
-                        seatBtn.onclick = function(e) {
+                    if (!isBooked && !isLockedOther) {
+                        seatBtn.onclick = (e) => {
                             e.preventDefault();
-                            handleSeatClick(seatId, config.price, config.type, row, this);
+                            handleSeatClick(seatId, Number(config.price), config.type, row, seatBtn);
                         };
+                        seatBtn.onmouseenter = (e) => showTooltip(e, `${seatId} • ${config.type} • ₹${config.price}`);
+                        seatBtn.onmousemove = (e) => moveTooltip(e);
+                        seatBtn.onmouseleave = hideTooltip;
+                    } else {
+                        seatBtn.disabled = true;
+                        seatBtn.title = isBooked ? `${seatId} (Booked)` : `${seatId} (Temporarily held by another user)`;
                     }
 
                     seatsRow.appendChild(seatBtn);
                 }
 
                 rowDiv.appendChild(seatsRow);
-
                 const rightLabel = document.createElement('span');
                 rightLabel.className = 'text-[11px] font-bold text-slate-600 w-4 text-center select-none';
                 rightLabel.innerText = row;
                 rowDiv.appendChild(rightLabel);
-
                 container.appendChild(rowDiv);
             });
         }
 
+        function showTooltip(e, text) {
+            const tt = document.getElementById('seat-tooltip');
+            tt.innerText = text;
+            tt.classList.remove('hidden');
+            moveTooltip(e);
+        }
+        function moveTooltip(e) {
+            const tt = document.getElementById('seat-tooltip');
+            tt.style.left = `${e.clientX + 12}px`;
+            tt.style.top = `${e.clientY - 32}px`;
+        }
+        function hideTooltip() {
+            document.getElementById('seat-tooltip').classList.add('hidden');
+        }
+
+        function showConflictBanner(msg) {
+            const el = document.getElementById('seat-status-banner');
+            el.innerText = msg;
+            el.classList.remove('hidden');
+            CineHub.toast(msg, 'warning', 4500);
+        }
+
+        function hideConflictBanner() {
+            document.getElementById('seat-status-banner').classList.add('hidden');
+        }
+
         function handleSeatClick(seatId, price, type, row, element) {
+            hideConflictBanner();
             if (selectedSeats.has(seatId)) {
                 selectedSeats.delete(seatId);
                 element.classList.remove('selected');
+                element.classList.add('available');
             } else {
                 if (selectedSeats.size >= 8) {
-                    alert("You can select a maximum of 8 seats per transaction.");
+                    CineHub.toast('You can select a maximum of 8 seats per transaction.', 'warning');
                     return;
                 }
                 selectedSeats.set(seatId, { price, type, row });
+                element.classList.remove('available');
                 element.classList.add('selected');
             }
             updateBookingSummary();
@@ -338,38 +460,40 @@
             const breakdownLabel = document.getElementById('seat-breakdown-label');
             const countBadge = document.getElementById('selected-count-badge');
             const checkoutBtn = document.getElementById('checkout-btn');
+            const skipBtn = document.getElementById('skip-snacks-btn');
 
             const count = selectedSeats.size;
             countBadge.innerText = count;
 
             if (count === 0) {
-                listContainer.innerHTML = `<span class="text-xs text-slate-500 italic px-2">No seats selected yet</span>`;
-                subtotalDisplay.innerText = `₹0`;
-                feeDisplay.innerText = `₹0`;
-                breakdownLabel.innerText = `Tickets (0)`;
+                listContainer.innerHTML = '<span class="text-xs text-slate-500 italic px-2">No seats selected yet</span>';
+                subtotalDisplay.innerText = '₹0';
+                feeDisplay.innerText = '₹0';
+                breakdownLabel.innerText = 'Tickets (0)';
                 totalDisplay.innerText = '0';
                 checkoutBtn.disabled = true;
+                skipBtn.disabled = true;
                 return;
             }
 
             checkoutBtn.disabled = false;
+            skipBtn.disabled = false;
 
-            listContainer.innerHTML = Array.from(selectedSeats.keys()).map(id => `
+            const sortedIds = [...selectedSeats.keys()].sort();
+            listContainer.innerHTML = sortedIds.map(id => `
                 <div class="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 text-rose-300 px-2.5 py-1 rounded-xl text-xs font-bold">
-                    <span>${id}</span>
-                    <button type="button" onclick="removeSpecificSeat('${id}')" class="text-rose-400 hover:text-white"><i class="fa-solid fa-xmark text-[10px]"></i></button>
+                    <span>${CineHub.escapeHtml(id)}</span>
+                    <button type="button" aria-label="Remove seat ${CineHub.escapeHtml(id)}" onclick="removeSpecificSeat('${CineHub.escapeHtml(id)}')" class="text-rose-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-[10px]"></i></button>
                 </div>
             `).join('');
 
             let subtotal = 0;
             selectedSeats.forEach(item => subtotal += item.price);
-            const fee = count * 20;
-            const grandTotal = subtotal + fee;
-
+            const fee = count * feePerSeat;
             breakdownLabel.innerText = `Tickets (${count})`;
             subtotalDisplay.innerText = `₹${subtotal}`;
             feeDisplay.innerText = `₹${fee}`;
-            totalDisplay.innerText = grandTotal;
+            totalDisplay.innerText = subtotal + fee;
         }
 
         function removeSpecificSeat(seatId) {
@@ -377,43 +501,114 @@
             if (el) el.click();
         }
 
-        function clearSelectedSeats() {
+        async function clearSelectedSeats() {
             selectedSeats.forEach((_, seatId) => {
                 const el = document.getElementById(`seat-${seatId}`);
-                if (el) el.classList.remove('selected');
+                if (el) { el.classList.remove('selected'); el.classList.add('available'); }
             });
             selectedSeats.clear();
             updateBookingSummary();
-        }
-
-        async function proceedToCheckout() {
-            if (selectedSeats.size === 0) return;
-
-            const seatList = Array.from(selectedSeats.keys()).join(', ');
-            let subtotal = 0;
-            selectedSeats.forEach(i => subtotal += i.price);
-            const total = subtotal + (selectedSeats.size * 20);
-
-            const bookingPayload = {
-                movie_id: movieId,
-                showtime_id: showtimeId,
-                seats: seatList,
-                total_amount: total
-            };
-
-            try {
-                const response = await fetch('/api/bookings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(bookingPayload)
-                });
-                window.location.href = '/digital-ticket';
-            } catch (e) {
-                window.location.href = '/digital-ticket';
+            hideConflictBanner();
+            stopCountdown();
+            if (currentUser) {
+                try {
+                    await CineHub.api('/api/seats/lock', { method: 'DELETE', body: { showtime_id: showtimeId } });
+                } catch (_) {}
             }
         }
 
-        window.onload = initPage;
+        function startCountdown(expiresIso) {
+            stopCountdown();
+            const badge = document.getElementById('lock-timer-badge');
+            const text = document.getElementById('lock-timer-text');
+            const expMs = new Date(expiresIso).getTime();
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+
+            const tick = () => {
+                const rem = expMs - Date.now();
+                text.innerText = CineHub.formatCountdown(rem);
+                if (rem <= 0) {
+                    stopCountdown();
+                    CineHub.toast('Your seat hold expired. Please lock seats again.', 'warning');
+                    refreshSeatAvailability(false);
+                }
+            };
+            tick();
+            countdownInterval = setInterval(tick, 1000);
+        }
+
+        function stopCountdown() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            countdownInterval = null;
+            const badge = document.getElementById('lock-timer-badge');
+            if (badge) { badge.classList.add('hidden'); badge.classList.remove('flex'); }
+        }
+
+        async function lockAndContinue(nextRoute) {
+            if (selectedSeats.size === 0) return;
+
+            if (!currentUser) {
+                CineHub.toast('Please sign in to lock your seats and continue.', 'warning');
+                setTimeout(() => CineHub.redirectToLogin(window.location.pathname + window.location.search), 550);
+                return;
+            }
+
+            const btn = document.getElementById('checkout-btn');
+            const skipBtn = document.getElementById('skip-snacks-btn');
+            btn.disabled = true;
+            skipBtn.disabled = true;
+            const origLabel = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Locking seats...</span>';
+
+            const seatArray = [...selectedSeats.keys()].sort();
+            try {
+                const lockRes = await CineHub.api('/api/seats/lock', {
+                    method: 'POST',
+                    body: { showtime_id: showtimeId, seats: seatArray },
+                });
+
+                const checkoutState = {
+                    movie_id: movieId,
+                    showtime_id: showtimeId,
+                    seats: lockRes.locked,
+                    lock_expires_at: lockRes.expires_at,
+                    food_items: nextRoute === '/payment' ? [] : JSON.parse(sessionStorage.getItem('cinehub_food_cart') || '[]'),
+                };
+                sessionStorage.setItem('cinehub_checkout', JSON.stringify(checkoutState));
+                if (nextRoute === '/payment') sessionStorage.setItem('cinehub_food_cart', '[]');
+
+                CineHub.toast(`Locked ${lockRes.locked.join(', ')} for ${lockRes.lock_ttl_minutes} minutes!`, 'success', 2000);
+                const seatsParam = encodeURIComponent(lockRes.locked.join(','));
+                window.location.href = `${nextRoute}?movie_id=${movieId}&showtime_id=${showtimeId}&seats=${seatsParam}`;
+            } catch (err) {
+                btn.disabled = false;
+                skipBtn.disabled = false;
+                btn.innerHTML = origLabel;
+
+                if (err.status === 401) {
+                    CineHub.toast('Session expired. Please sign in again.', 'warning');
+                    setTimeout(() => CineHub.redirectToLogin(window.location.pathname + window.location.search), 600);
+                    return;
+                }
+                if (err.status === 409) {
+                    const taken = [
+                        ...((err.data && err.data.booked_conflicts) || []),
+                        ...((err.data && err.data.locked_conflicts) || []),
+                    ];
+                    showConflictBanner(`Conflict: ${taken.length ? taken.join(', ') : 'Selected seats'} just became unavailable. Seat map refreshed.`);
+                    await refreshSeatAvailability(false);
+                    return;
+                }
+                CineHub.toast(err.message || 'Could not lock seats. Please retry.', 'error');
+            }
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (pollInterval) clearInterval(pollInterval);
+            if (countdownInterval) clearInterval(countdownInterval);
+        });
+        document.addEventListener('DOMContentLoaded', initPage);
     </script>
 </body>
 </html>

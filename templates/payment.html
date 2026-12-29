@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineHub - Secure Checkout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='app_common.js') }}"></script>
+    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-[#030712] text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+
+    <!-- Ambient Glow -->
+    <div class="fixed inset-0 pointer-events-none z-0">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[420px] bg-rose-600/10 blur-[140px] rounded-full"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="relative z-20 border-b border-slate-800/80 bg-[#030712]/80 backdrop-blur-xl px-6 py-4 flex items-center justify-between gap-4 sticky top-0">
+        <div class="flex items-center gap-4 sm:gap-6">
+            <a id="back-to-snacks" href="/food-snacks" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition group">
+                <i class="fa-solid fa-arrow-left transition-transform group-hover:-translate-x-1"></i>
+                <span class="hidden sm:inline">Snacks</span>
+            </a>
+            <div class="h-4 w-px bg-slate-800"></div>
+            <a href="/" class="text-xl font-black tracking-tight text-white flex items-center gap-1">
+                <span class="text-rose-600">CINE</span>HUB
+            </a>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div class="hidden md:flex items-center gap-2 text-[11px] font-bold">
+                <span class="text-emerald-400">1 Showtime</span>
+                <span class="text-slate-600">→</span>
+                <span class="text-emerald-400">2 Seats</span>
+                <span class="text-slate-600">→</span>
+                <span class="text-emerald-400">3 Snacks</span>
+                <span class="text-slate-600">→</span>
+                <span class="px-2.5 py-1 rounded-full bg-rose-600 text-white">4 Pay</span>
+            </div>
+            <div id="lock-timer-badge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-black">
+                <i class="fa-regular fa-clock"></i>
+                <span id="lock-timer-text">07:00</span>
+            </div>
+            <div id="auth-nav-slot"></div>
+        </div>
+    </header>
+
+    <main class="relative z-10 flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+
+        <!-- Left: Payment Methods & Promo -->
+        <section class="lg:col-span-3 space-y-6">
+            <div>
+                <span class="text-[10px] font-black uppercase tracking-widest text-rose-500">Step 4 of 4 • Payment</span>
+                <h1 class="text-2xl sm:text-3xl font-black text-white mt-0.5">Complete Your Booking</h1>
+                <p class="text-xs text-slate-400 mt-1">All prices are recalculated and verified securely by the CineHub server.</p>
+            </div>
+
+            <!-- Promo / Reward Voucher Box -->
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-3xl p-6 space-y-3 backdrop-blur-xl">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
+                        <i class="fa-solid fa-tag text-amber-400"></i> Promo or Reward Voucher
+                    </h2>
+                    <button id="clear-promo-btn" type="button" onclick="clearPromo()" class="hidden text-[11px] font-bold text-rose-400 hover:text-rose-300 cursor-pointer">Remove</button>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="promo-input" placeholder="e.g. CINE100 or CINE-XXXX-XXXX"
+                           class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs font-mono uppercase text-white focus:outline-none focus:border-amber-500 transition">
+                    <button type="button" onclick="applyPromo()"
+                            class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-5 py-3 rounded-xl text-xs transition cursor-pointer">
+                        Apply
+                    </button>
+                </div>
+                <div id="promo-feedback" class="hidden text-[11px] font-semibold"></div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" onclick="quickPromo('CINE100')" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-[10px] font-bold text-slate-300 cursor-pointer">CINE100 (₹100 off)</button>
+                    <button type="button" onclick="quickPromo('FIRST50')" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-[10px] font-bold text-slate-300 cursor-pointer">FIRST50 (50% up to ₹150)</button>
+                    <button type="button" onclick="quickPromo('SNACK50')" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-[10px] font-bold text-slate-300 cursor-pointer">SNACK50 (₹50 off snacks)</button>
+                </div>
+                <div id="active-vouchers-row" class="hidden pt-2 border-t border-slate-800/60 flex flex-wrap gap-2 items-center">
+                    <span class="text-[10px] font-bold text-amber-400 uppercase">Your Vouchers:</span>
+                </div>
+            </div>
+
+            <!-- Payment Method Selector -->
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-3xl p-6 space-y-5 backdrop-blur-xl">
+                <h2 class="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
+                    <i class="fa-solid fa-lock text-emerald-400"></i> Choose Payment Method
+                </h2>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <button type="button" data-method="UPI" onclick="selectMethod('UPI')"
+                            class="pm-tab p-3.5 rounded-2xl border text-xs font-extrabold transition flex flex-col items-center gap-1.5 cursor-pointer bg-rose-600/15 border-rose-500 text-white">
+                        <i class="fa-solid fa-mobile-screen-button text-base text-rose-400"></i><span>UPI</span>
+                    </button>
+                    <button type="button" data-method="CARD" onclick="selectMethod('CARD')"
+                            class="pm-tab p-3.5 rounded-2xl border text-xs font-extrabold transition flex flex-col items-center gap-1.5 cursor-pointer bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+                        <i class="fa-regular fa-credit-card text-base"></i><span>Card</span>
+                    </button>
+                    <button type="button" data-method="WALLET" onclick="selectMethod('WALLET')"
+                            class="pm-tab p-3.5 rounded-2xl border text-xs font-extrabold transition flex flex-col items-center gap-1.5 cursor-pointer bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-wallet text-base"></i><span>Wallet</span>
+                    </button>
+                    <button type="button" data-method="NETBANKING" onclick="selectMethod('NETBANKING')"
+                            class="pm-tab p-3.5 rounded-2xl border text-xs font-extrabold transition flex flex-col items-center gap-1.5 cursor-pointer bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-building-columns text-base"></i><span>NetBank</span>
+                    </button>
+                </div>
+
+                <!-- Dynamic Method Details -->
+                <div id="method-fields" class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
+                    <label class="block text-slate-400 font-bold text-[11px]">UPI ID</label>
+                    <input type="text" id="upi-id" placeholder="yourname@upi" value="demo@cinehub"
+                           class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-rose-500">
+                    <p class="text-[10px] text-slate-500">Demo payment gateway — no real money will be charged.</p>
+                </div>
+
+                <div id="pay-error-banner" class="hidden rounded-2xl bg-rose-950/80 border border-rose-500/40 px-4 py-3 text-xs font-semibold text-rose-200"></div>
+
+                <button id="pay-btn" type="button" onclick="completePayment()"
+                        class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black py-4 rounded-2xl text-sm shadow-xl transition cursor-pointer flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-shield-check"></i>
+                    <span id="pay-btn-label">Pay Securely</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Right: Order Summary -->
+        <aside class="lg:col-span-2 bg-slate-900/60 border border-slate-800/80 backdrop-blur-2xl rounded-3xl p-6 shadow-2xl space-y-5 lg:sticky lg:top-24">
+            <div class="flex gap-4 pb-4 border-b border-slate-800/80">
+                <img id="sum-poster" src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400" alt="Poster"
+                     class="w-16 h-24 object-cover rounded-xl border border-slate-700 shrink-0"
+                     onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400';">
+                <div class="min-w-0 space-y-1">
+                    <span class="text-[10px] font-black uppercase text-rose-500 tracking-wider" id="sum-screen">IMAX</span>
+                    <h3 id="sum-title" class="text-base font-black text-white leading-snug truncate">Loading...</h3>
+                    <p id="sum-theater" class="text-[11px] text-slate-400 truncate">Theater</p>
+                    <p id="sum-datetime" class="text-[11px] text-slate-400">Date • Time</p>
+                </div>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <span class="text-[10px] uppercase font-bold text-slate-500 block mb-1.5">Seats</span>
+                    <div id="sum-seats" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div id="sum-food-wrap" class="hidden pt-2 border-t border-slate-800/70">
+                    <span class="text-[10px] uppercase font-bold text-slate-500 block mb-1.5">Snacks &amp; Drinks</span>
+                    <div id="sum-food" class="space-y-1"></div>
+                </div>
+            </div>
+
+            <div class="space-y-2.5 pt-4 border-t border-slate-800/80 text-xs">
+                <div class="flex justify-between text-slate-400">
+                    <span id="sum-tickets-label">Tickets</span>
+                    <span id="sum-tickets" class="text-slate-200 font-semibold">₹0</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Convenience Fee (incl. GST)</span>
+                    <span id="sum-fee" class="text-slate-200 font-semibold">₹0</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Food &amp; Snacks</span>
+                    <span id="sum-food-total" class="text-amber-300 font-semibold">₹0</span>
+                </div>
+                <div id="sum-discount-row" class="hidden flex justify-between text-emerald-400 font-bold">
+                    <span id="sum-discount-label">Discount</span>
+                    <span id="sum-discount">-₹0</span>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-800/80 flex items-baseline justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Total Payable</span>
+                <span class="text-3xl font-black text-white">₹<span id="sum-grand">0</span></span>
+            </div>
+
+            <p class="text-[10px] text-emerald-400/90 font-semibold text-center bg-emerald-950/40 border border-emerald-800/40 rounded-xl py-2 px-3">
+                <i class="fa-solid fa-crown mr-1"></i> Earn CineHub loyalty points on confirmation!
+            </p>
+        </aside>
+    </main>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const savedState = JSON.parse(sessionStorage.getItem('cinehub_checkout') || '{}');
+
+        const movieId = parseInt(urlParams.get('movie_id') || savedState.movie_id, 10) || 1;
+        const showtimeId = parseInt(urlParams.get('showtime_id') || savedState.showtime_id, 10) || 1;
+        const seatsParam = urlParams.get('seats');
+        const selectedSeats = seatsParam
+            ? seatsParam.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+            : (Array.isArray(savedState.seats) ? savedState.seats : []);
+        const foodItems = Array.isArray(savedState.food_items)
+            ? savedState.food_items
+            : JSON.parse(sessionStorage.getItem('cinehub_food_cart') || '[]');
+
+        let appliedPromo = '';
+        let selectedMethod = 'UPI';
+        let idempotencyKey = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        let lockTimer = null;
+        let currentUser = null;
+
+        async function initPage() {
+            currentUser = await CineHub.hydrateAuthNav();
+            if (!currentUser) {
+                CineHub.toast('Please sign in to complete checkout.', 'warning');
+                setTimeout(() => CineHub.redirectToLogin(window.location.pathname + window.location.search), 500);
+                return;
+            }
+            if (!selectedSeats.length) {
+                CineHub.toast('No seats selected. Redirecting to showtimes...', 'warning');
+                setTimeout(() => { window.location.href = `/pick-showtime?movie_id=${movieId}`; }, 700);
+                return;
+            }
+
+            const seatsStr = encodeURIComponent(selectedSeats.join(','));
+            document.getElementById('back-to-snacks').href = `/food-snacks?movie_id=${movieId}&showtime_id=${showtimeId}&seats=${seatsStr}`;
+            document.getElementById('sum-seats').innerHTML = selectedSeats.map(s =>
+                `<span class="px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] font-bold">${CineHub.escapeHtml(s)}</span>`
+            ).join('');
+
+            if (savedState.lock_expires_at) startLockTimer(savedState.lock_expires_at);
+            await Promise.all([loadShowtime(), loadUserVouchers(), refreshPricing()]);
+        }
+
+        function startLockTimer(expiresIso) {
+            const badge = document.getElementById('lock-timer-badge');
+            const text = document.getElementById('lock-timer-text');
+            const expMs = new Date(expiresIso).getTime();
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            const tick = () => {
+                const rem = expMs - Date.now();
+                text.innerText = CineHub.formatCountdown(rem);
+                if (rem <= 0) {
+                    clearInterval(lockTimer);
+                    document.getElementById('pay-btn').disabled = true;
+                    showPayError('Your 7-minute seat lock has expired. Please return to seat selection to lock your seats again.');
+                }
+            };
+            tick();
+            lockTimer = setInterval(tick, 1000);
+        }
+
+        async function loadShowtime() {
+            try {
+                const st = await CineHub.api(`/api/showtimes/${showtimeId}`);
+                document.getElementById('sum-title').innerText = st.movie_title || 'Selected Movie';
+                document.getElementById('sum-screen').innerText = st.screen_type || 'Standard 2D';
+                document.getElementById('sum-theater').innerText = st.theater_name || 'CineHub';
+                const dc = CineHub.formatDateChip(st.show_date);
+                document.getElementById('sum-datetime').innerText = `${dc.label} • ${st.show_time || ''}`;
+                if (st.poster_url) document.getElementById('sum-poster').src = st.poster_url;
+            } catch (_) {}
+        }
+
+        async function loadUserVouchers() {
+            try {
+                const r = await CineHub.api(`/api/users/${currentUser.user_id}/rewards`);
+                if (r.active_vouchers && r.active_vouchers.length > 0) {
+                    const row = document.getElementById('active-vouchers-row');
+                    row.classList.remove('hidden');
+                    r.active_vouchers.forEach(v => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300 cursor-pointer';
+                        btn.innerText = `${v.redemption_code} (${v.title})`;
+                        btn.onclick = () => quickPromo(v.redemption_code);
+                        row.appendChild(btn);
+                    });
+                }
+            } catch (_) {}
+        }
+
+        async function refreshPricing(codeToTry = appliedPromo) {
+            try {
+                const p = await CineHub.api('/api/pricing/calculate', {
+                    method: 'POST',
+                    body: { seats: selectedSeats, food_items: foodItems, promo_code: codeToTry },
+                });
+                document.getElementById('sum-tickets-label').innerText = `Tickets (${selectedSeats.length})`;
+                document.getElementById('sum-tickets').innerText = `₹${p.ticket_subtotal}`;
+                document.getElementById('sum-fee').innerText = `₹${p.convenience_fee}`;
+                document.getElementById('sum-food-total').innerText = `₹${p.food_subtotal}`;
+                document.getElementById('sum-grand').innerText = p.grand_total;
+                document.getElementById('pay-btn-label').innerText = `Pay ₹${p.grand_total} Securely`;
+
+                const foodWrap = document.getElementById('sum-food-wrap');
+                const foodList = document.getElementById('sum-food');
+                if (p.food_items && p.food_items.length > 0) {
+                    foodWrap.classList.remove('hidden');
+                    foodList.innerHTML = p.food_items.map(f =>
+                        `<div class="flex justify-between text-[11px] text-slate-300"><span>${CineHub.escapeHtml(f.item_name)} ×${f.quantity}</span><span>₹${f.total_price}</span></div>`
+                    ).join('');
+                } else {
+                    foodWrap.classList.add('hidden');
+                }
+
+                const discRow = document.getElementById('sum-discount-row');
+                if (p.discount_amount > 0) {
+                    discRow.classList.remove('hidden');
+                    document.getElementById('sum-discount-label').innerText = `Promo (${p.promo_code})`;
+                    document.getElementById('sum-discount').innerText = `-₹${p.discount_amount}`;
+                } else {
+                    discRow.classList.add('hidden');
+                }
+                return p;
+            } catch (err) {
+                throw err;
+            }
+        }
+
+        async function applyPromo() {
+            const code = document.getElementById('promo-input').value.trim().toUpperCase();
+            const fb = document.getElementById('promo-feedback');
+            if (!code) return;
+            try {
+                const p = await refreshPricing(code);
+                appliedPromo = p.promo_code || code;
+                fb.className = 'text-[11px] font-semibold text-emerald-400';
+                fb.innerText = `Applied ${appliedPromo}! Saved ₹${p.discount_amount}.`;
+                fb.classList.remove('hidden');
+                document.getElementById('clear-promo-btn').classList.remove('hidden');
+                CineHub.toast(`Promo ${appliedPromo} applied (−₹${p.discount_amount})!`, 'success');
+            } catch (err) {
+                fb.className = 'text-[11px] font-semibold text-rose-400';
+                fb.innerText = err.message;
+                fb.classList.remove('hidden');
+            }
+        }
+
+        function quickPromo(code) {
+            document.getElementById('promo-input').value = code;
+            applyPromo();
+        }
+
+        async function clearPromo() {
+            appliedPromo = '';
+            document.getElementById('promo-input').value = '';
+            document.getElementById('promo-feedback').classList.add('hidden');
+            document.getElementById('clear-promo-btn').classList.add('hidden');
+            await refreshPricing('');
+        }
+
+        function selectMethod(method) {
+            selectedMethod = method;
+            document.querySelectorAll('.pm-tab').forEach(btn => {
+                const active = btn.dataset.method === method;
+                btn.className = active
+                    ? 'pm-tab p-3.5 rounded-2xl border text-xs font-extrabold transition flex flex-col items-center gap-1.5 cursor-pointer bg-rose-600/15 border-rose-500 text-white'
+                    : 'pm-tab p-3.5 rounded-2xl border text-xs font-extrabold transition flex flex-col items-center gap-1.5 cursor-pointer bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
+            });
+            const box = document.getElementById('method-fields');
+            if (method === 'UPI') {
+                box.innerHTML = `<label class="block text-slate-400 font-bold text-[11px]">UPI ID</label>
+                    <input type="text" id="upi-id" value="demo@cinehub" placeholder="yourname@upi" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-rose-500">
+                    <p class="text-[10px] text-slate-500">Demo payment gateway — no real money will be charged.</p>`;
+            } else if (method === 'CARD') {
+                box.innerHTML = `<label class="block text-slate-400 font-bold text-[11px]">Card Number (Demo)</label>
+                    <input type="text" value="4111 •••• •••• 1111" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white font-mono">
+                    <div class="grid grid-cols-2 gap-3">
+                        <input type="text" value="12/29" placeholder="MM/YY" class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white">
+                        <input type="password" value="123" placeholder="CVV" class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white">
+                    </div>`;
+            } else if (method === 'WALLET') {
+                box.innerHTML = `<label class="block text-slate-400 font-bold text-[11px]">Select Wallet</label>
+                    <select class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white">
+                        <option>CineHub Wallet (Demo)</option><option>Paytm</option><option>Amazon Pay</option>
+                    </select>`;
+            } else {
+                box.innerHTML = `<label class="block text-slate-400 font-bold text-[11px]">Select Bank</label>
+                    <select class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white">
+                        <option>HDFC Bank</option><option>ICICI Bank</option><option>State Bank of India</option><option>Axis Bank</option>
+                    </select>`;
+            }
+        }
+
+        function showPayError(msg) {
+            const el = document.getElementById('pay-error-banner');
+            el.innerText = msg;
+            el.classList.remove('hidden');
+        }
+
+        async function completePayment() {
+            const btn = document.getElementById('pay-btn');
+            const errBox = document.getElementById('pay-error-banner');
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Verifying Payment...</span>';
+
+            try {
+                // Step 1: Create server-validated PENDING booking (locks seats & computes real total)
+                const bookingRes = await CineHub.api('/api/bookings', {
+                    method: 'POST',
+                    body: {
+                        movie_id: movieId,
+                        showtime_id: showtimeId,
+                        seats: selectedSeats,
+                        food_items: foodItems,
+                        promo_code: appliedPromo,
+                    },
+                });
+
+                // Step 2: Verify payment atomically -> confirms booking, credits points, generates QR ticket_code
+                const payRes = await CineHub.api('/api/payments/verify', {
+                    method: 'POST',
+                    body: {
+                        booking_id: bookingRes.booking_id,
+                        payment_method: selectedMethod,
+                        idempotency_key: idempotencyKey,
+                    },
+                });
+
+                // Clear temporary checkout state
+                sessionStorage.removeItem('cinehub_checkout');
+                sessionStorage.removeItem('cinehub_food_cart');
+                CineHub.toast(`Booking confirmed! +${payRes.points_earned || 0} reward points earned.`, 'success', 3000);
+                window.location.href = `/digital-ticket?booking_id=${payRes.booking_id}`;
+            } catch (err) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-shield-check"></i><span>Retry Payment</span>`;
+                showPayError(err.message);
+                CineHub.toast(err.message, 'error', 4500);
+                if (err.status === 401) {
+                    setTimeout(() => CineHub.redirectToLogin(window.location.pathname + window.location.search), 700);
+                } else if (err.status === 409) {
+                    setTimeout(() => { window.location.href = `/select-seats?movie_id=${movieId}&showtime_id=${showtimeId}`; }, 1800);
+                }
+            }
+        }
+
+        window.addEventListener('beforeunload', () => { if (lockTimer) clearInterval(lockTimer); });
+        document.addEventListener('DOMContentLoaded', initPage);
+    </script>
+</body>
+</html>
